@@ -1,0 +1,31 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: discrete-learning-backend
+  datasource:
+    url: jdbc:mysql://localhost:3306/discrete_learning?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: root
+    password: 20041105
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 20MB
+
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    db-config:
+      id-type: assign_id
+
+jwt:
+  secret: change-this-to-a-very-long-secret-key-at-least-32-bytes
+  expire-millis: 86400000
+
+app:
+  upload:
+    assignment-image-dir: uploads/assignment-images

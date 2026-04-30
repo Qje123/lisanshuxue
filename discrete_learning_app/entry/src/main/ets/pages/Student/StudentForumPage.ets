@@ -1,0 +1,525 @@
+import router from '@ohos.router';
+import promptAction from '@ohos.promptAction';
+import { RequestUtil } from '../../utils/RequestUtil';
+import {
+  ApiResult,
+  ForumPostDetailItem,
+  ForumPostItem,
+  ForumPostPayload,
+  ForumReplyItem,
+  ForumReplyPayload
+} from '../../models/Types';
+
+@Entry
+@Component
+struct StudentForumPage {
+  @State postList: ForumPostItem[] = [];
+  @State replyList: ForumReplyItem[] = [];
+  @State isLoading: boolean = false;
+  @State showCreateForm: boolean = false;
+  @State showDetail: boolean = false;
+  @State formTitle: string = '';
+  @State formContent: string = '';
+  @State detailPostId: string = '';
+  @State detailTitle: string = '';
+  @State detailContent: string = '';
+  @State detailUserName: string = '';
+  @State detailCreateTime: string = '';
+  @State detailReplyCount: number = 0;
+  @State replyContent: string = '';
+
+  async aboutToAppear(): Promise<void> {
+    await this.loadPosts();
+  }
+
+  async loadPosts(): Promise<void> {
+    this.isLoading = true;
+    try {
+      const res = await RequestUtil.get<ApiResult<ForumPostItem[]>>('/api/forum/posts');
+      this.postList = res.code === 200 && res.data ? res.data : [];
+    } catch (err) {
+      console.error('Failed to load forum posts:', JSON.stringify(err));
+      this.postList = [];
+    } finally {
+      this.isLoading = false;
+    }
+  }
+
+  openCreateForm(): void {
+    this.formTitle = '';
+    this.formContent = '';
+    this.showDetail = false;
+    this.showCreateForm = true;
+  }
+
+  closeCreateForm(): void {
+    this.showCreateForm = false;
+    this.formTitle = '';
+    this.formContent = '';
+  }
+
+  async submitPost(): Promise<void> {
+    if (this.formTitle.trim().length === 0) {
+      promptAction.showToast({ message: '请输入帖子标题' });
+      return;
+    }
+    if (this.formContent.trim().length === 0) {
+      promptAction.showToast({ message: '请输入帖子内容' });
+      return;
+    }
+    const payload: ForumPostPayload = {
+      title: this.formTitle.trim(),
+      content: this.formContent.trim()
+    };
+    try {
+      const res = await RequestUtil.post<ApiResult<Object>>('/api/forum/posts', payload);
+      if (res.code !== 200) {
+        promptAction.showToast({ message: res.message ? res.message : '发布帖子失败' });
+        return;
+      }
+      promptAction.showToast({ message: '发布帖子成功' });
+      this.closeCreateForm();
+      await this.loadPosts();
+    } catch (err) {
+      console.error('Failed to submit forum post:', JSON.stringify(err));
+    }
+  }
+
+  async openDetail(postId: string): Promise<void> {
+    if (postId.length === 0) {
+      promptAction.showToast({ message: '帖子主键缺失，请刷新后重试' });
+      return;
+    }
+    try {
+      const detailRes = await RequestUtil.get<ApiResult<ForumPostDetailItem>>(`/api/forum/posts/${postId}`);
+      if (detailRes.code !== 200 || !detailRes.data) {
+        promptAction.showToast({ message: detailRes.message ? detailRes.message : '获取帖子详情失败' });
+        return;
+      }
+      const replyRes = await RequestUtil.get<ApiResult<ForumReplyItem[]>>(`/api/forum/posts/${postId}/replies`);
+      if (replyRes.code !== 200) {
+        promptAction.showToast({ message: replyRes.message ? replyRes.message : '获取回复列表失败' });
+        return;
+      }
+      this.detailPostId = detailRes.data.postId;
+      this.detailTitle = detailRes.data.title;
+      this.detailContent = detailRes.data.content;
+      this.detailUserName = detailRes.data.userName ? detailRes.data.userName : '未知用户';
+      this.detailCreateTime = this.formatDateTime(detailRes.data.createTime);
+      this.detailReplyCount = detailRes.data.replyCount;
+      this.replyList = replyRes.data ? replyRes.data : [];
+      this.replyContent = '';
+      this.showCreateForm = false;
+      this.showDetail = true;
+    } catch (err) {
+      console.error('Failed to open forum post detail:', JSON.stringify(err));
+    }
+  }
+
+  closeDetail(): void {
+    this.showDetail = false;
+    this.detailPostId = '';
+    this.detailTitle = '';
+    this.detailContent = '';
+    this.detailUserName = '';
+    this.detailCreateTime = '';
+    this.detailReplyCount = 0;
+    this.replyList = [];
+    this.replyContent = '';
+  }
+
+  async submitReply(): Promise<void> {
+    if (this.detailPostId.length === 0) {
+      promptAction.showToast({ message: '帖子主键缺失，请刷新后重试' });
+      return;
+    }
+    if (this.replyContent.trim().length === 0) {
+      promptAction.showToast({ message: '请输入回复内容' });
+      return;
+    }
+    const payload: ForumReplyPayload = {
+      content: this.replyContent.trim()
+    };
+    try {
+      const res = await RequestUtil.post<ApiResult<Object>>(`/api/forum/posts/${this.detailPostId}/replies`, payload);
+      if (res.code !== 200) {
+        promptAction.showToast({ message: res.message ? res.message : '提交回复失败' });
+        return;
+      }
+      promptAction.showToast({ message: '提交回复成功' });
+      await this.openDetail(this.detailPostId);
+      await this.loadPosts();
+    } catch (err) {
+      console.error('Failed to submit forum reply:', JSON.stringify(err));
+    }
+  }
+
+  formatDateTime(value: string | undefined): string {
+    if (!value) {
+      return '暂无';
+    }
+    return value.replace('T', ' ');
+  }
+
+  getDisplayUserName(value: string | undefined): string {
+    if (!value || value.trim().length === 0) {
+      return '未知用户';
+    }
+    return value;
+  }
+
+  getReplyCountText(count: number): string {
+    return `${count} 条回复`;
+  }
+
+  getHeaderTitle(): string {
+    if (this.showCreateForm) {
+      return '发布帖子';
+    }
+    if (this.showDetail) {
+      return '帖子详情';
+    }
+    return '论坛交流';
+  }
+
+  handleHeaderBack(): void {
+    if (this.showDetail) {
+      this.closeDetail();
+      return;
+    }
+    if (this.showCreateForm) {
+      this.closeCreateForm();
+    }
+  }
+
+  build() {
+    Column() {
+      Row() {
+        if (this.showCreateForm || this.showDetail) {
+          Text('<')
+            .fontSize(24)
+            .fontWeight(FontWeight.Medium)
+            .fontColor('#1F2430')
+            .width(28)
+            .textAlign(TextAlign.Center)
+            .onClick(() => {
+              this.handleHeaderBack();
+            })
+        }
+
+        Text(this.getHeaderTitle())
+          .fontSize(20)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#333333')
+          .layoutWeight(1)
+          .textAlign(this.showCreateForm || this.showDetail ? TextAlign.Center : TextAlign.Start)
+        if (this.showCreateForm || this.showDetail) {
+          Blank()
+            .width(28)
+        } else {
+          Blank()
+          Button('发布帖子')
+            .fontSize(14)
+            .height(32)
+            .backgroundColor('#8E24AA')
+            .fontColor(Color.White)
+            .borderRadius(16)
+            .onClick(() => {
+              this.openCreateForm();
+            })
+        }
+      }
+      .width('100%')
+      .padding({ top: 20, bottom: 20, left: 20, right: 20 })
+      .backgroundColor(Color.White)
+      .shadow({ radius: 10, color: 'rgba(0,0,0,0.05)', offsetX: 0, offsetY: 2 })
+      .alignItems(VerticalAlign.Center)
+
+      if (this.showCreateForm) {
+        Scroll() {
+          Column() {
+            Text('分享你的问题或学习心得')
+              .fontSize(13)
+              .fontColor('#8A93A6')
+              .width('100%')
+              .margin({ bottom: 16 })
+
+            TextInput({ text: this.formTitle, placeholder: '请输入帖子标题' })
+              .height(46)
+              .backgroundColor('#F5F7FA')
+              .borderRadius(10)
+              .margin({ bottom: 12 })
+              .onChange((value: string) => {
+                this.formTitle = value;
+              })
+
+            TextArea({ text: this.formContent, placeholder: '请输入帖子内容' })
+              .height(140)
+              .width('100%')
+              .backgroundColor('#F5F7FA')
+              .borderRadius(10)
+              .padding(12)
+              .margin({ bottom: 20 })
+              .onChange((value: string) => {
+                this.formContent = value;
+              })
+
+            Row() {
+              Button('取消')
+                .layoutWeight(1)
+                .height(42)
+                .backgroundColor('#E0E0E0')
+                .fontColor('#333333')
+                .margin({ right: 10 })
+                .onClick(() => {
+                  this.closeCreateForm();
+                })
+
+              Button('发布')
+                .layoutWeight(1)
+                .height(42)
+                .backgroundColor('#8E24AA')
+                .fontColor(Color.White)
+                .onClick(async () => {
+                  await this.submitPost();
+                })
+            }
+            .width('100%')
+          }
+          .width('100%')
+          .alignItems(HorizontalAlign.Start)
+          .justifyContent(FlexAlign.Start)
+          .padding(18)
+          .margin({ top: 8, bottom: 16 })
+          .backgroundColor(Color.White)
+          .borderRadius(16)
+          .shadow({ radius: 10, color: 'rgba(0,0,0,0.04)', offsetX: 0, offsetY: 3 })
+        }
+        .width('100%')
+        .layoutWeight(1)
+        .padding({ left: 16, right: 16, top: 8 })
+        .scrollBar(BarState.Off)
+        .align(Alignment.TopStart)
+      } else if (this.showDetail) {
+        Scroll() {
+          Column() {
+            Column() {
+              Text(this.detailTitle)
+                .fontSize(20)
+                .fontWeight(FontWeight.Bold)
+                .fontColor('#333333')
+                .width('100%')
+                .margin({ bottom: 10 })
+
+              Row() {
+                Text(`楼主：${this.getDisplayUserName(this.detailUserName)}`)
+                  .fontSize(13)
+                  .fontColor('#666666')
+                  .layoutWeight(1)
+
+                Text(this.formatDateTime(this.detailCreateTime))
+                  .fontSize(12)
+                  .fontColor('#999999')
+              }
+              .width('100%')
+              .margin({ bottom: 12 })
+
+              Text(this.detailContent)
+                .fontSize(15)
+                .fontColor('#333333')
+                .lineHeight(23)
+                .width('100%')
+                .margin({ bottom: 12 })
+
+              Text(this.getReplyCountText(this.detailReplyCount))
+                .fontSize(12)
+                .fontColor('#8A93A6')
+                .width('100%')
+            }
+            .width('100%')
+            .padding(16)
+            .backgroundColor(Color.White)
+            .borderRadius(16)
+            .shadow({ radius: 8, color: 'rgba(0,0,0,0.03)', offsetX: 0, offsetY: 2 })
+
+            Column() {
+              Text('全部回复')
+                .fontSize(16)
+                .fontWeight(FontWeight.Medium)
+                .width('100%')
+                .margin({ bottom: 12 })
+
+              if (this.replyList.length === 0) {
+                Text('暂无回复，来发表第一条评论吧')
+                  .fontSize(14)
+                  .fontColor('#999999')
+                  .width('100%')
+                  .margin({ bottom: 14 })
+              } else {
+                Column() {
+                  ForEach(this.replyList, (item: ForumReplyItem) => {
+                    Column() {
+                      Row() {
+                        Text(this.getDisplayUserName(item.userName))
+                          .fontSize(14)
+                          .fontWeight(FontWeight.Medium)
+                          .fontColor('#333333')
+                          .layoutWeight(1)
+                        Text(this.formatDateTime(item.createTime))
+                          .fontSize(12)
+                          .fontColor('#999999')
+                      }
+                      .width('100%')
+                      .margin({ bottom: 6 })
+
+                      Text(item.content)
+                        .fontSize(14)
+                        .fontColor('#333333')
+                        .lineHeight(21)
+                        .width('100%')
+                    }
+                    .width('100%')
+                    .padding(12)
+                    .margin({ bottom: 8 })
+                    .backgroundColor('#F8FAFC')
+                    .borderRadius(12)
+                  })
+                }
+                .width('100%')
+                .margin({ bottom: 10 })
+              }
+
+              TextArea({ text: this.replyContent, placeholder: '写下你的回复...' })
+                .height(76)
+                .width('100%')
+                .backgroundColor('#F5F7FA')
+                .borderRadius(10)
+                .padding(12)
+                .margin({ bottom: 12 })
+                .onChange((value: string) => {
+                  this.replyContent = value;
+                })
+
+              Button('提交回复')
+                .width('100%')
+                .height(42)
+                .backgroundColor('#8E24AA')
+                .fontColor(Color.White)
+                .borderRadius(12)
+                .onClick(async () => {
+                  await this.submitReply();
+                })
+            }
+            .width('100%')
+            .padding(16)
+            .margin({ top: 12 })
+            .backgroundColor(Color.White)
+            .borderRadius(16)
+            .shadow({ radius: 8, color: 'rgba(0,0,0,0.03)', offsetX: 0, offsetY: 2 })
+          }
+          .width('100%')
+          .alignItems(HorizontalAlign.Start)
+          .justifyContent(FlexAlign.Start)
+          .padding({ top: 8, bottom: 16 })
+        }
+        .width('100%')
+        .layoutWeight(1)
+        .padding({ left: 16, right: 16 })
+        .scrollBar(BarState.Off)
+        .align(Alignment.TopStart)
+      } else if (this.isLoading) {
+        Column() {
+          LoadingProgress()
+            .width(40)
+            .height(40)
+            .color('#8E24AA')
+          Text('加载中...')
+            .fontSize(14)
+            .fontColor('#999999')
+            .margin({ top: 10 })
+        }
+        .width('100%')
+        .layoutWeight(1)
+        .justifyContent(FlexAlign.Center)
+        .alignItems(HorizontalAlign.Center)
+      } else if (this.postList.length === 0) {
+        Column() {
+          Text('暂无帖子，快来发布第一条讨论吧')
+            .fontSize(16)
+            .fontColor('#999999')
+        }
+        .width('100%')
+        .layoutWeight(1)
+        .justifyContent(FlexAlign.Center)
+        .alignItems(HorizontalAlign.Center)
+      } else {
+        Scroll() {
+          Column() {
+            ForEach(this.postList, (item: ForumPostItem, index?: number) => {
+              Column() {
+                Text(item.title)
+                  .fontSize(18)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor('#333333')
+                  .width('100%')
+                  .margin({ bottom: 8 })
+
+                Row() {
+                  Text(`楼主：${this.getDisplayUserName(item.userName)}`)
+                    .fontSize(13)
+                    .fontColor('#666666')
+                    .layoutWeight(1)
+
+                  Text(this.formatDateTime(item.createTime))
+                    .fontSize(12)
+                    .fontColor('#999999')
+                }
+                .width('100%')
+                .margin({ bottom: 8 })
+
+                if (item.contentSummary && item.contentSummary.length > 0) {
+                  Text(item.contentSummary)
+                    .fontSize(14)
+                    .fontColor('#555555')
+                    .width('100%')
+                    .lineHeight(21)
+                    .maxLines(1)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis })
+                    .margin({ bottom: 8 })
+                }
+
+                Text(this.getReplyCountText(item.replyCount))
+                  .fontSize(12)
+                  .fontColor('#8A93A6')
+                  .width('100%')
+              }
+              .width('100%')
+              .padding({ left: 16, right: 16, top: 14, bottom: 14 })
+              .margin({ top: index ? 10 : 0 })
+              .backgroundColor(Color.White)
+              .borderRadius(14)
+              .shadow({ radius: 8, color: 'rgba(0,0,0,0.03)', offsetX: 0, offsetY: 2 })
+              .onClick(async () => {
+                await this.openDetail(item.postId);
+              })
+            })
+          }
+          .width('100%')
+          .alignItems(HorizontalAlign.Start)
+          .justifyContent(FlexAlign.Start)
+          .padding({ top: 8, bottom: 20 })
+        }
+        .width('100%')
+        .layoutWeight(1)
+        .padding({ left: 15, right: 15 })
+        .scrollBar(BarState.Off)
+        .align(Alignment.TopStart)
+      }
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor('#F7F9FC')
+    .alignItems(HorizontalAlign.Start)
+    .justifyContent(FlexAlign.Start)
+  }
+}

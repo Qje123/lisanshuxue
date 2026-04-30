@@ -1,0 +1,22 @@
+{
+  "src": [
+    "pages/Index",
+    "pages/LoginPage",
+    "pages/MessageSessionPage",
+    "pages/MessageChatPage",
+    "pages/MessageContactPage",
+    "pages/StudentHomePage",
+    "pages/Student/StudentChapterPage",
+    "pages/Student/StudentChapterDetailPage",
+    "pages/Student/StudentChapterVideoPage",
+    "pages/Student/StudentAssignmentPage",
+    "pages/Student/StudentAssignmentDetailPage",
+    "pages/Student/StudentExamPage",
+    "pages/Student/StudentExamAnswerPage",
+    "pages/Student/StudentExamDetailPage",
+    "pages/Student/StudentForumPage",
+    "pages/Student/StudentProfilePage",
+    "pages/Student/StudentChangePasswordPage",
+    "pages/Student/StudentAboutPage"
+  ]
+}
