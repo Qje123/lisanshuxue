@@ -28,13 +28,21 @@ public class StudentChapterController {
     public Result<List<ChapterVO>> list(@RequestParam(required = false) String keyword,
                                         HttpServletRequest httpServletRequest) {
         assertStudent(httpServletRequest);
-        return Result.success(studentChapterService.list(keyword));
+        return Result.success(studentChapterService.list(getLoginUserId(httpServletRequest), keyword));
     }
 
     @GetMapping("/{id}")
     public Result<ChapterVO> getById(@PathVariable Long id, HttpServletRequest httpServletRequest) {
         assertStudent(httpServletRequest);
-        return Result.success(studentChapterService.getById(id));
+        return Result.success(studentChapterService.getById(getLoginUserId(httpServletRequest), id));
+    }
+
+    private Long getLoginUserId(HttpServletRequest request) {
+        Object userIdObj = request.getAttribute(Constants.LOGIN_USER_ID_ATTR);
+        if (userIdObj == null) {
+            throw new BusinessException(Constants.UNAUTHORIZED_CODE, "登录状态已失效");
+        }
+        return userIdObj instanceof Long ? (Long) userIdObj : Long.parseLong(String.valueOf(userIdObj));
     }
 
     private void assertStudent(HttpServletRequest request) {

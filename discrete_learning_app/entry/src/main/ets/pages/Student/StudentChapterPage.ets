@@ -67,8 +67,9 @@ struct StudentChapterPage {
     });
   }
 
-  getChapterOrderText(index: number): string {
-    return `第${index + 1}章`;
+  getChapterOrderText(item: ChapterItem): string {
+    const sortNo = item.sortNo ? item.sortNo : 0;
+    return sortNo > 0 ? `第${sortNo}章` : '章节';
   }
 
   getVideoTitle(item: ChapterItem): string {
@@ -121,17 +122,26 @@ struct StudentChapterPage {
   build() {
     Column() {
       Row() {
-        Image($r('app.media.chapter'))
-          .width(24)
-          .height(24)
-          .objectFit(ImageFit.Contain)
-          .margin({ right: 10 })
-
-        Text('章节学习')
-          .fontSize(20)
-          .fontWeight(FontWeight.Bold)
-          .fontColor('#1F2430')
         Blank()
+          .width(28)
+
+        Row() {
+          Image($r('app.media.chapter'))
+            .width(24)
+            .height(24)
+            .objectFit(ImageFit.Contain)
+            .margin({ right: 10 })
+
+          Text('章节学习')
+            .fontSize(20)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#1F2430')
+        }
+        .layoutWeight(1)
+        .justifyContent(FlexAlign.Center)
+
+        Blank()
+          .width(28)
       }
       .width('100%')
       .padding({ top: 20, bottom: 20, left: 20, right: 20 })
@@ -171,7 +181,7 @@ struct StudentChapterPage {
               Column() {
                 Row() {
                   Column() {
-                    Text(this.getChapterOrderText(index ? index : 0))
+                    Text(this.getChapterOrderText(item))
                       .fontSize(13)
                       .fontColor('#8A93A6')
                       .margin({ bottom: 6 })

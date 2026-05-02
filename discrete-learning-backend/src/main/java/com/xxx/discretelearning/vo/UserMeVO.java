@@ -12,4 +12,5 @@ public class UserMeVO {
     private String realName;
     private String role;
     private String phone;
+    private String email;
 }

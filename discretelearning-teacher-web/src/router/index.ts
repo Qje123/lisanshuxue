@@ -132,7 +132,7 @@ const router = createRouter({
           path: 'messages/contacts',
           name: 'message-contacts',
           component: MessageContactPage,
-          meta: { title: '联系人搜索', description: '搜索任意已启用用户并发起私信。' },
+          meta: { title: '联系人搜索', description: '搜索用户并发起私信。' },
         },
         {
           path: 'messages/chat/:counterpartId',

@@ -1,5 +1,6 @@
 import router from '@ohos.router';
 import promptAction from '@ohos.promptAction';
+import { ApiConfig } from '../../common/ApiConfig';
 
 interface StudentChapterVideoPageParams {
   videoTitle?: string;
@@ -18,11 +19,24 @@ struct StudentChapterVideoPage {
   aboutToAppear(): void {
     const params = router.getParams() as StudentChapterVideoPageParams;
     this.videoTitle = params && params.videoTitle ? params.videoTitle : '课程视频';
-    this.videoUrl = params && params.videoUrl ? params.videoUrl : '';
+    this.videoUrl = this.normalizeVideoUrl(params && params.videoUrl ? params.videoUrl : '');
     this.videoDesc = params && params.videoDesc ? params.videoDesc : '';
     if (this.videoUrl.length === 0) {
       promptAction.showToast({ message: '视频链接缺失，请返回重试' });
     }
+  }
+
+  normalizeVideoUrl(rawUrl: string): string {
+    if (!rawUrl || rawUrl.length === 0) {
+      return '';
+    }
+    if (rawUrl.startsWith('http://') || rawUrl.startsWith('https://')) {
+      return rawUrl;
+    }
+    if (rawUrl.startsWith('/')) {
+      return `${ApiConfig.BASE_URL}${rawUrl}`;
+    }
+    return `${ApiConfig.BASE_URL}/${rawUrl}`;
   }
 
   build() {

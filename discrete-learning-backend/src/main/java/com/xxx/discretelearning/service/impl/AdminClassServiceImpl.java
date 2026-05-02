@@ -167,7 +167,7 @@ public class AdminClassServiceImpl implements AdminClassService {
                     student.getRealName(),
                     student.getRole(),
                     student.getPhone(),
-                    student.getStatus(),
+                    student.getEmail(),
                     member.getJoinTime()
             );
         }).toList();

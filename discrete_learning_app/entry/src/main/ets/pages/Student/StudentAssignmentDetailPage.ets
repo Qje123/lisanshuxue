@@ -75,6 +75,10 @@ struct StudentAssignmentDetailPage {
       this.submissionStatus = res.data.submissionStatus ? res.data.submissionStatus : '';
       this.submitted = res.data.submitted === true;
 
+      if (!this.submitted && this.isExpired()) {
+        this.statusText = '已截止';
+      }
+
       if (!this.submitted) {
         this.answerContent = '';
         this.imageUrls = [];
@@ -133,8 +137,19 @@ struct StudentAssignmentDetailPage {
     return '未提交';
   }
 
+  isExpired(): boolean {
+    if (!this.endTime || this.endTime === '暂无') {
+      return false;
+    }
+    const endTimestamp = Date.parse(this.endTime.replace(' ', 'T'));
+    if (Number.isNaN(endTimestamp)) {
+      return false;
+    }
+    return endTimestamp < Date.now();
+  }
+
   canSubmit(): boolean {
-    return this.submissionStatus !== 'GRADED';
+    return this.submissionStatus !== 'GRADED' && !this.isExpired();
   }
 
   canAddMoreImages(): boolean {
@@ -147,6 +162,9 @@ struct StudentAssignmentDetailPage {
     }
     if (this.statusText === '已提交') {
       return '#5C6BC0';
+    }
+    if (this.statusText === '已截止') {
+      return '#999999';
     }
     return '#1E88E5';
   }

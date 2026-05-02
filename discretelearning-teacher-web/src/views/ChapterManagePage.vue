@@ -43,7 +43,7 @@
             {{ formatDateTime(row.updateTime || row.createTime) }}
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="180" fixed="right">
+        <el-table-column label="操作" width="220" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="openEditDialog(row)">编辑</el-button>
             <el-popconfirm title="确认删除该章节吗？" @confirm="handleDelete(row)">

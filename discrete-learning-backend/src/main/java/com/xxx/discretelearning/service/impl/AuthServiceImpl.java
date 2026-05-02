@@ -58,9 +58,6 @@ public class AuthServiceImpl implements AuthService {
         if (!passwordValid) {
             throw new BusinessException(Constants.UNAUTHORIZED_CODE, "用户名或密码错误");
         }
-        if (user.getStatus() == null || user.getStatus() != 1) {
-            throw new BusinessException(Constants.FORBIDDEN_CODE, "账号已被禁用");
-        }
         String token = jwtUtils.generateToken(user.getId(), user.getRole());
         return new LoginVO(token, user.getId(), user.getUsername(), user.getRealName(), user.getRole());
     }
@@ -83,8 +80,8 @@ public class AuthServiceImpl implements AuthService {
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setRealName(request.getRealName());
         user.setPhone(request.getPhone());
+        user.setEmail(normalizeOptionalValue(request.getEmail()));
         user.setRole(Constants.ROLE_STUDENT);
-        user.setStatus(1);
         user.setCreateTime(LocalDateTime.now());
         sysUserMapper.insert(user);
 
@@ -113,7 +110,7 @@ public class AuthServiceImpl implements AuthService {
         if (user == null) {
             throw new BusinessException(Constants.UNAUTHORIZED_CODE, "用户不存在或登录状态失效");
         }
-        return new UserMeVO(user.getId(), user.getUsername(), user.getRealName(), user.getRole(), user.getPhone());
+        return new UserMeVO(user.getId(), user.getUsername(), user.getRealName(), user.getRole(), user.getPhone(), user.getEmail());
     }
 
     @Override
@@ -130,10 +127,12 @@ public class AuthServiceImpl implements AuthService {
         }
 
         String phone = request.getPhone() == null ? "" : request.getPhone().trim();
+        String email = request.getEmail() == null ? "" : request.getEmail().trim();
         user.setRealName(realName);
         user.setPhone(phone.isEmpty() ? null : phone);
+        user.setEmail(email.isEmpty() ? null : email);
         sysUserMapper.updateById(user);
-        return new UserMeVO(user.getId(), user.getUsername(), user.getRealName(), user.getRole(), user.getPhone());
+        return new UserMeVO(user.getId(), user.getUsername(), user.getRealName(), user.getRole(), user.getPhone(), user.getEmail());
     }
 
     @Override
@@ -153,5 +152,13 @@ public class AuthServiceImpl implements AuthService {
         }
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
         sysUserMapper.updateById(user);
+    }
+
+    private String normalizeOptionalValue(String value) {
+        if (value == null) {
+            return null;
+        }
+        String normalized = value.trim();
+        return normalized.isEmpty() ? null : normalized;
     }
 }

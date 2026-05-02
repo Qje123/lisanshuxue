@@ -31,6 +31,7 @@ public class ForumServiceImpl implements ForumService {
     private static final Integer NOT_DELETED = 0;
     private static final Integer DELETED = 1;
     private static final int CONTENT_SUMMARY_LENGTH = 60;
+    private static final Set<String> VALID_POST_TYPES = Set.of("STUDY", "HELP", "EXAM", "EXPERIENCE");
 
     private final ForumPostMapper forumPostMapper;
     private final ForumReplyMapper forumReplyMapper;
@@ -50,6 +51,7 @@ public class ForumServiceImpl implements ForumService {
         ForumPost forumPost = new ForumPost();
         forumPost.setUserId(userId);
         forumPost.setTitle(request.getTitle().trim());
+        forumPost.setPostType(normalizePostType(request.getPostType(), false));
         forumPost.setContent(request.getContent().trim());
         forumPost.setCreateTime(LocalDateTime.now());
         forumPost.setUpdateTime(LocalDateTime.now());
@@ -58,11 +60,16 @@ public class ForumServiceImpl implements ForumService {
     }
 
     @Override
-    public List<ForumPostListVO> listPosts() {
-        List<ForumPost> posts = forumPostMapper.selectList(new LambdaQueryWrapper<ForumPost>()
-                .eq(ForumPost::getIsDeleted, NOT_DELETED)
-                .orderByDesc(ForumPost::getCreateTime)
-                .orderByDesc(ForumPost::getId));
+    public List<ForumPostListVO> listPosts(String postType) {
+        String normalizedPostType = normalizePostType(postType, true);
+        LambdaQueryWrapper<ForumPost> queryWrapper = new LambdaQueryWrapper<ForumPost>()
+                .eq(ForumPost::getIsDeleted, NOT_DELETED);
+        if (normalizedPostType != null) {
+            queryWrapper.eq(ForumPost::getPostType, normalizedPostType);
+        }
+        queryWrapper.orderByDesc(ForumPost::getCreateTime)
+                .orderByDesc(ForumPost::getId);
+        List<ForumPost> posts = forumPostMapper.selectList(queryWrapper);
         if (posts.isEmpty()) {
             return List.of();
         }
@@ -74,6 +81,7 @@ public class ForumServiceImpl implements ForumService {
                 .map(post -> new ForumPostListVO(
                         post.getId(),
                         post.getTitle(),
+                        post.getPostType(),
                         buildContentSummary(post.getContent()),
                         resolveUserName(userMap.get(post.getUserId())),
                         post.getCreateTime(),
@@ -90,6 +98,7 @@ public class ForumServiceImpl implements ForumService {
         return new ForumPostDetailVO(
                 post.getId(),
                 post.getTitle(),
+                post.getPostType(),
                 post.getContent(),
                 post.getUserId(),
                 resolveUserName(user),
@@ -170,7 +179,7 @@ public class ForumServiceImpl implements ForumService {
     }
 
     private void validateDeletePermission(Long currentUserId, String role, Long contentOwnerId) {
-        boolean canModerate = Constants.ROLE_TEACHER.equals(role) || Constants.ROLE_ADMIN.equals(role);
+        boolean canModerate = Constants.ROLE_TEACHER.equals(role);
         if (canModerate || currentUserId.equals(contentOwnerId)) {
             return;
         }
@@ -208,5 +217,19 @@ public class ForumServiceImpl implements ForumService {
             return content;
         }
         return content.substring(0, CONTENT_SUMMARY_LENGTH) + "...";
+    }
+
+    private String normalizePostType(String postType, boolean allowBlank) {
+        if (postType == null) {
+            return null;
+        }
+        String normalized = postType.trim().toUpperCase();
+        if (normalized.isEmpty()) {
+            return allowBlank ? null : normalized;
+        }
+        if (!VALID_POST_TYPES.contains(normalized)) {
+            throw new BusinessException("帖子类型不合法");
+        }
+        return normalized;
     }
 }

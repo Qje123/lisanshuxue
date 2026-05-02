@@ -27,7 +27,6 @@ import java.util.stream.Collectors;
 @Service
 public class PrivateMessageServiceImpl implements PrivateMessageService {
 
-    private static final Integer ENABLED_STATUS = 1;
     private static final Integer UNREAD = 0;
     private static final Integer READ = 1;
     private static final Integer NOT_DELETED = 0;
@@ -46,7 +45,7 @@ public class PrivateMessageServiceImpl implements PrivateMessageService {
     @Override
     public List<MessageContactVO> listContacts(Long userId, String keyword) {
         String normalizedKeyword = keyword == null ? "" : keyword.trim();
-        return loadEnabledUsers().values().stream()
+        return loadUsers().values().stream()
                 .filter(user -> !userId.equals(user.getId()))
                 .filter(user -> matchKeyword(user, normalizedKeyword))
                 .sorted(Comparator.comparing(SysUser::getRole)
@@ -58,10 +57,10 @@ public class PrivateMessageServiceImpl implements PrivateMessageService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void send(Long senderId, PrivateMessageSendRequest request) {
-        Map<Long, SysUser> enabledUsers = loadEnabledUsers();
-        SysUser receiver = enabledUsers.get(request.getReceiverId());
+        Map<Long, SysUser> userMap = loadUsers();
+        SysUser receiver = userMap.get(request.getReceiverId());
         if (receiver == null) {
-            throw new BusinessException("接收人不存在或已被禁用");
+            throw new BusinessException("接收人不存在");
         }
         if (senderId.equals(request.getReceiverId())) {
             throw new BusinessException("不能给自己发送私信");
@@ -161,9 +160,8 @@ public class PrivateMessageServiceImpl implements PrivateMessageService {
         throw new BusinessException(Constants.FORBIDDEN_CODE, "无权删除该私信");
     }
 
-    private Map<Long, SysUser> loadEnabledUsers() {
-        return sysUserMapper.selectList(new LambdaQueryWrapper<SysUser>()
-                        .eq(SysUser::getStatus, ENABLED_STATUS))
+    private Map<Long, SysUser> loadUsers() {
+        return sysUserMapper.selectList(new LambdaQueryWrapper<SysUser>())
                 .stream()
                 .collect(Collectors.toMap(SysUser::getId, Function.identity()));
     }

@@ -26,7 +26,7 @@ public class SysUser {
 
     private String phone;
 
-    private Integer status;
+    private String email;
 
     @TableField("create_time")
     private LocalDateTime createTime;

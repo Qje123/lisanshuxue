@@ -5,6 +5,7 @@ export interface UserInfo {
   role?: string;
   realName?: string;
   phone?: string;
+  email?: string;
 }
 
 export interface HttpResponse {
@@ -23,6 +24,7 @@ export interface RegisterPayload {
   password: string;
   realName: string;
   phone?: string;
+  email?: string;
   classId: string;
 }
 
@@ -101,6 +103,7 @@ export interface ClassMemberItem {
   realName?: string;
   role?: string;
   phone?: string;
+  email?: string;
   status?: number;
   joinTime?: string;
 }
@@ -381,6 +384,10 @@ export interface StudentExamAnswerDetailItem {
   questionId: string;
   questionType: string;
   stem: string;
+  optionA?: string;
+  optionB?: string;
+  optionC?: string;
+  optionD?: string;
   studentAnswer?: string;
   correctAnswer: string;
   isCorrect: number;
@@ -485,6 +492,7 @@ export interface TeacherExamStatisticsItem {
 export interface ForumPostItem {
   postId: string;
   title: string;
+  postType: string;
   contentSummary?: string;
   userName?: string;
   createTime?: string;
@@ -494,6 +502,7 @@ export interface ForumPostItem {
 export interface ForumPostDetailItem {
   postId: string;
   title: string;
+  postType: string;
   content: string;
   userId: string;
   userName?: string;
@@ -513,6 +522,7 @@ export interface ForumReplyItem {
 
 export interface ForumPostPayload {
   title: string;
+  postType: string;
   content: string;
 }
 
@@ -585,11 +595,13 @@ export interface UserMeItem {
   realName?: string;
   role?: string;
   phone?: string;
+  email?: string;
 }
 
 export interface UpdateProfilePayload {
   realName: string;
   phone?: string;
+  email?: string;
 }
 
 export interface ChangePasswordPayload {

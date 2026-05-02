@@ -29,6 +29,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.net.URLEncoder;
 import java.util.List;
@@ -69,10 +70,11 @@ public class TeacherQuestionController {
     @GetMapping
     public Result<List<QuestionVO>> list(@RequestParam(required = false) Long chapterId,
                                          @RequestParam(required = false) String questionType,
+                                         @RequestParam(required = false) BigDecimal score,
                                          @RequestParam(required = false) String keyword,
                                          HttpServletRequest httpServletRequest) {
         Long teacherId = requireTeacherId(httpServletRequest);
-        return Result.success(questionService.list(teacherId, chapterId, questionType, keyword));
+        return Result.success(questionService.list(teacherId, chapterId, questionType, score, keyword));
     }
 
     @GetMapping("/{id}")
@@ -122,7 +124,7 @@ public class TeacherQuestionController {
         String csvContent = String.join("\n",
                 "章节标题,题型,题干,选项A,选项B,选项C,选项D,正确答案,解析,分值",
                 "第一章 命题逻辑,SINGLE,离散数学中命题逻辑研究的对象是什么？,命题,集合,函数,矩阵,A,命题逻辑主要研究命题及其关系,5",
-                "第二章 集合与关系,JUDGE,空集是任何集合的子集吗？,正确,错误,,,A,空集是任意集合的子集,5"
+                "第二章 集合与关系,JUDGE,空集是任何集合的子集吗？,正确,错误,,,A,空集是任意集合的子集,2"
         );
         return ("\uFEFF" + csvContent).getBytes(StandardCharsets.UTF_8);
     }
@@ -134,7 +136,7 @@ public class TeacherQuestionController {
             String[] headers = {"章节标题", "题型", "题干", "选项A", "选项B", "选项C", "选项D", "正确答案", "解析", "分值"};
             String[][] rows = {
                     {"第一章 命题逻辑", "SINGLE", "离散数学中命题逻辑研究的对象是什么？", "命题", "集合", "函数", "矩阵", "A", "命题逻辑主要研究命题及其关系", "5"},
-                    {"第二章 集合与关系", "JUDGE", "空集是任何集合的子集吗？", "正确", "错误", "", "", "A", "空集是任意集合的子集", "5"}
+                    {"第二章 集合与关系", "JUDGE", "空集是任何集合的子集吗？", "正确", "错误", "", "", "A", "空集是任意集合的子集", "2"}
             };
 
             Row headerRow = sheet.createRow(0);

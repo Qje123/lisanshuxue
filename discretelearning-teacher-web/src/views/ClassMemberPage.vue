@@ -16,7 +16,7 @@
       <div class="toolbar">
         <el-input
           v-model="keyword"
-          placeholder="按账号 / 姓名 / 手机号查询"
+          placeholder="按账号 / 姓名 / 手机号 / 邮箱查询"
           clearable
           class="search-input"
           @keyup.enter="handleSearch"
@@ -35,19 +35,13 @@
         <el-table-column prop="username" label="账号" min-width="150" />
         <el-table-column prop="realName" label="姓名" min-width="120" />
         <el-table-column prop="phone" label="手机号" min-width="140" />
-        <el-table-column label="状态" width="100" align="center">
-          <template #default="{ row }">
-            <el-tag :type="row.status === 1 ? 'success' : 'info'">
-              {{ formatUserStatus(row.status) }}
-            </el-tag>
-          </template>
-        </el-table-column>
+        <el-table-column prop="email" label="邮箱" min-width="220" />
         <el-table-column label="加入时间" min-width="180">
           <template #default="{ row }">
             {{ formatDateTime(row.joinTime) }}
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="140" fixed="right">
+        <el-table-column label="操作" width="160" fixed="right">
           <template #default="{ row }">
             <el-popconfirm title="确认移除该学生吗？" @confirm="handleRemove(row)">
               <template #reference>
@@ -76,7 +70,7 @@
       <div class="toolbar add-toolbar">
         <el-input
           v-model="studentKeyword"
-          placeholder="按账号 / 姓名 / 手机号查询学生"
+          placeholder="按账号 / 姓名 / 手机号 / 邮箱查询学生"
           clearable
           class="search-input"
           @keyup.enter="handleStudentSearch"
@@ -94,13 +88,7 @@
         <el-table-column prop="username" label="账号" min-width="150" />
         <el-table-column prop="realName" label="姓名" min-width="120" />
         <el-table-column prop="phone" label="手机号" min-width="140" />
-        <el-table-column label="状态" width="100" align="center">
-          <template #default="{ row }">
-            <el-tag :type="row.status === 1 ? 'success' : 'info'">
-              {{ formatUserStatus(row.status) }}
-            </el-tag>
-          </template>
-        </el-table-column>
+        <el-table-column prop="email" label="邮箱" min-width="220" />
         <el-table-column label="操作" width="120" fixed="right">
           <template #default="{ row }">
             <el-button
@@ -140,7 +128,7 @@ import { Refresh } from '@element-plus/icons-vue'
 import request from '../utils/request'
 import type { ApiResponse } from '../types/auth'
 import type { TeacherClassItem, TeacherClassMemberItem } from '../types/class'
-import { formatDateTime, formatUserStatus } from '../utils/format'
+import { formatDateTime } from '../utils/format'
 
 interface RawTeacherClassItem {
   id: string | number
@@ -153,7 +141,7 @@ interface RawTeacherClassMemberItem {
   realName?: string | null
   role?: string | null
   phone?: string | null
-  status?: number | null
+  email?: string | null
   joinTime?: string | null
 }
 
@@ -162,7 +150,7 @@ interface RawStudentItem {
   username?: string | null
   realName?: string | null
   phone?: string | null
-  status?: number | null
+  email?: string | null
 }
 
 interface RawStudentPageResult {
@@ -205,7 +193,7 @@ const filteredMembers = computed(() => {
   }
 
   return members.value.filter((item) => {
-    const fields = [item.username, item.realName, item.phone]
+    const fields = [item.username, item.realName, item.phone, item.email]
     return fields.some((field) => field.toLowerCase().includes(searchValue))
   })
 })
@@ -233,7 +221,7 @@ function normalizeMember(item: RawTeacherClassMemberItem): TeacherClassMemberIte
     realName: item.realName ?? '-',
     role: item.role ?? '',
     phone: item.phone ?? '-',
-    status: item.status ?? null,
+    email: item.email ?? '-',
     joinTime: item.joinTime ?? '',
   }
 }
@@ -245,7 +233,7 @@ function normalizeStudent(item: RawStudentItem): TeacherClassMemberItem {
     realName: item.realName ?? '-',
     role: 'STUDENT',
     phone: item.phone ?? '-',
-    status: item.status ?? null,
+    email: item.email ?? '-',
     joinTime: '',
   }
 }

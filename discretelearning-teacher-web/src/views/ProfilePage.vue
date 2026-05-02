@@ -44,6 +44,11 @@
                   <el-input v-model="profileForm.phone" maxlength="11" placeholder="请输入手机号" />
                 </el-form-item>
               </el-col>
+              <el-col :xs="24" :md="12">
+                <el-form-item label="邮箱" prop="email">
+                  <el-input v-model="profileForm.email" maxlength="100" placeholder="请输入邮箱" />
+                </el-form-item>
+              </el-col>
               <el-col :xs="24">
                 <el-form-item label="用户ID">
                   <el-input :model-value="profile.userId" disabled />
@@ -112,6 +117,7 @@ interface PasswordFormState extends ChangePasswordPayload {
 interface ProfileFormState {
   realName: string
   phone: string
+  email: string
 }
 
 const authStore = useAuthStore()
@@ -127,11 +133,13 @@ const profile = reactive<UserProfile>({
   realName: '',
   role: '',
   phone: '',
+  email: '',
 })
 
 const profileForm = reactive<ProfileFormState>({
   realName: '',
   phone: '',
+  email: '',
 })
 
 const passwordForm = reactive<PasswordFormState>({
@@ -179,6 +187,19 @@ const profileRules: FormRules<ProfileFormState> = {
       trigger: 'blur',
     },
   ],
+  email: [
+    {
+      validator: (_rule: object, value: string, callback: (error?: Error) => void): void => {
+        const email = value.trim()
+        if (!email || /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(email)) {
+          callback()
+          return
+        }
+        callback(new Error('请输入正确的邮箱'))
+      },
+      trigger: 'blur',
+    },
+  ],
 }
 
 function getRoleLabel(role: string): string {
@@ -204,11 +225,13 @@ async function loadProfile(): Promise<void> {
       realName: response.data.realName ?? '',
       role: response.data.role ?? '',
       phone: response.data.phone ?? '',
+      email: response.data.email ?? '',
     }
 
     Object.assign(profile, nextProfile)
     profileForm.realName = nextProfile.realName
     profileForm.phone = nextProfile.phone ?? ''
+    profileForm.email = nextProfile.email ?? ''
     profileFormRef.value?.clearValidate()
     authStore.updateUser(nextProfile)
   } finally {
@@ -231,6 +254,7 @@ async function handleSaveProfile(): Promise<void> {
     const payload: UpdateProfilePayload = {
       realName: profileForm.realName.trim(),
       phone: profileForm.phone.trim(),
+      email: profileForm.email.trim(),
     }
     const response = await request.put<never, ApiResponse<UserProfile>>('/api/auth/me', payload)
     if (response.code !== 200) {
@@ -244,10 +268,12 @@ async function handleSaveProfile(): Promise<void> {
       realName: response.data.realName ?? '',
       role: response.data.role ?? '',
       phone: response.data.phone ?? '',
+      email: response.data.email ?? '',
     }
     Object.assign(profile, nextProfile)
     profileForm.realName = nextProfile.realName
     profileForm.phone = nextProfile.phone ?? ''
+    profileForm.email = nextProfile.email ?? ''
     authStore.updateUser(nextProfile)
     ElMessage.success('个人资料已保存')
   } finally {

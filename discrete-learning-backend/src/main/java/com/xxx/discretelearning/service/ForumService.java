@@ -12,7 +12,7 @@ public interface ForumService {
 
     void createPost(Long userId, ForumPostCreateRequest request);
 
-    List<ForumPostListVO> listPosts();
+    List<ForumPostListVO> listPosts(String postType);
 
     ForumPostDetailVO getPostDetail(Long postId);
 

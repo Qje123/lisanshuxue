@@ -21,11 +21,9 @@ public class AdminUserCreateRequest {
     private String realName;
 
     @NotBlank(message = "role不能为空")
-    @Pattern(regexp = "STUDENT|TEACHER|ADMIN", message = "role必须为STUDENT/TEACHER/ADMIN")
+    @Pattern(regexp = "STUDENT|TEACHER", message = "role必须为STUDENT/TEACHER")
     private String role;
 
     @Pattern(regexp = "^$|^1\\d{10}$", message = "phone格式不正确")
     private String phone;
-
-    private Integer status;
 }

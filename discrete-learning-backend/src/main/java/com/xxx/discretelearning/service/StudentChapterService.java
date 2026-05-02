@@ -6,7 +6,7 @@ import java.util.List;
 
 public interface StudentChapterService {
 
-    List<ChapterVO> list(String keyword);
+    List<ChapterVO> list(Long studentId, String keyword);
 
-    ChapterVO getById(Long chapterId);
+    ChapterVO getById(Long studentId, Long chapterId);
 }

@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿import router from '@ohos.router';
+﻿﻿﻿﻿﻿﻿﻿﻿import router from '@ohos.router';
 import promptAction from '@ohos.promptAction';
 import { RequestUtil } from '../../utils/RequestUtil';
 import { ApiResult, StudentExamRecordItem, StudentPaperItem } from '../../models/Types';
@@ -205,12 +205,26 @@ struct StudentExamPage {
   build() {
     Column() {
       Row() {
-
-        Text('在线测试')
-          .fontSize(20)
-          .fontWeight(FontWeight.Bold)
-          .fontColor('#333333')
         Blank()
+          .width(28)
+
+        Row() {
+          Image($r('app.media.exam'))
+            .width(24)
+            .height(24)
+            .objectFit(ImageFit.Contain)
+            .margin({ right: 10 })
+
+          Text('在线测试')
+            .fontSize(20)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#333333')
+        }
+        .layoutWeight(1)
+        .justifyContent(FlexAlign.Center)
+
+        Blank()
+          .width(28)
       }
       .width('100%')
       .padding({ top: 20, bottom: 20, left: 20, right: 20 })

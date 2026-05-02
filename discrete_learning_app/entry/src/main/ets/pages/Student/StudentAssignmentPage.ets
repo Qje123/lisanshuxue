@@ -100,7 +100,25 @@ struct StudentAssignmentPage {
     if (item.submitted) {
       return '查看提交';
     }
+    const endTimestamp = this.parseTime(item.endTime);
+    if (endTimestamp > 0 && endTimestamp < Date.now()) {
+      return '已截止';
+    }
     return '去完成';
+  }
+
+  getPrimaryActionColor(item: StudentAssignmentItem): string {
+    if (item.submissionStatus === 'GRADED') {
+      return '#2E9B57';
+    }
+    if (item.submitted) {
+      return '#5C6BC0';
+    }
+    const endTimestamp = this.parseTime(item.endTime);
+    if (endTimestamp > 0 && endTimestamp < Date.now()) {
+      return '#999999';
+    }
+    return '#4E7CFF';
   }
 
   matchesFilter(item: StudentAssignmentItem): boolean {
@@ -151,11 +169,26 @@ struct StudentAssignmentPage {
   build() {
     Column() {
       Row() {
-        Text('作业中心')
-          .fontSize(20)
-          .fontWeight(FontWeight.Bold)
-          .fontColor('#333333')
         Blank()
+          .width(28)
+
+        Row() {
+          Image($r('app.media.assignment'))
+            .width(24)
+            .height(24)
+            .objectFit(ImageFit.Contain)
+            .margin({ right: 10 })
+
+          Text('作业中心')
+            .fontSize(20)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#333333')
+        }
+        .layoutWeight(1)
+        .justifyContent(FlexAlign.Center)
+
+        Blank()
+          .width(28)
       }
       .width('100%')
       .padding({ top: 20, bottom: 20, left: 20, right: 20 })
@@ -247,7 +280,7 @@ struct StudentAssignmentPage {
                   Button(this.getPrimaryActionText(item))
                     .width('100%')
                     .height(42)
-                    .backgroundColor(item.submissionStatus === 'GRADED' ? '#2E9B57' : '#4E7CFF')
+                    .backgroundColor(this.getPrimaryActionColor(item))
                     .fontColor(Color.White)
                     .borderRadius(14)
                     .fontSize(15)

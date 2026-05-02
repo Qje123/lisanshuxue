@@ -34,6 +34,7 @@ export const useAuthStore = defineStore('auth', () => {
       username: profile.username,
       realName: profile.realName,
       role: profile.role,
+      email: profile.email,
     }
     setStoredUser(user.value)
   }

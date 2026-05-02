@@ -1,0 +1,79 @@
+<mxfile host="app.diagrams.net" modified="2026-05-02T00:00:00.000Z" agent="Codex" version="24.7.17" type="device">
+  <diagram id="student-use-case-clean" name="学生端用例图">
+    <mxGraphModel dx="1300" dy="950" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1300" pageHeight="950" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="学生端用例图" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=24;fontStyle=1;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="480" y="30" width="340" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="system_boundary" value="HarmonyOS 学生端" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontColor=#000000;align=center;verticalAlign=top;spacingTop=14;fontSize=16;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="230" y="90" width="900" height="800" as="geometry" />
+        </mxCell>
+        <mxCell id="actor_student" value="学生&#xa;STUDENT" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#ffffff;strokeColor=#000000;fontColor=#000000;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="70" y="430" width="70" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_login" value="登录系统" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontColor=#000000;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="520" y="145" width="220" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_register" value="注册账号并选择班级" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontColor=#000000;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="520" y="225" width="220" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_chapter" value="章节学习与视频播放" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontColor=#000000;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="520" y="305" width="220" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_assignment_submit" value="查看并提交作业" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontColor=#000000;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="520" y="385" width="220" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_assignment_result" value="查看作业批改结果" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontColor=#000000;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="520" y="465" width="220" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_exam" value="参加在线测试" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontColor=#000000;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="520" y="545" width="220" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_exam_record" value="查看考试记录与答题详情" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontColor=#000000;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="520" y="625" width="220" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_forum" value="论坛交流" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontColor=#000000;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="520" y="705" width="220" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_message" value="私信交流" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontColor=#000000;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="520" y="785" width="220" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_profile" value="维护个人信息" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontColor=#000000;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="815" y="465" width="220" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="e_student_login" value="" style="endArrow=none;html=1;rounded=0;orthogonalLoop=1;jettySize=auto;strokeColor=#000000;" edge="1" parent="1" source="actor_student" target="uc_login">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_student_register" value="" style="endArrow=none;html=1;rounded=0;orthogonalLoop=1;jettySize=auto;strokeColor=#000000;" edge="1" parent="1" source="actor_student" target="uc_register">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_student_chapter" value="" style="endArrow=none;html=1;rounded=0;orthogonalLoop=1;jettySize=auto;strokeColor=#000000;" edge="1" parent="1" source="actor_student" target="uc_chapter">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_student_assignment_submit" value="" style="endArrow=none;html=1;rounded=0;orthogonalLoop=1;jettySize=auto;strokeColor=#000000;" edge="1" parent="1" source="actor_student" target="uc_assignment_submit">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_student_assignment_result" value="" style="endArrow=none;html=1;rounded=0;orthogonalLoop=1;jettySize=auto;strokeColor=#000000;" edge="1" parent="1" source="actor_student" target="uc_assignment_result">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_student_exam" value="" style="endArrow=none;html=1;rounded=0;orthogonalLoop=1;jettySize=auto;strokeColor=#000000;" edge="1" parent="1" source="actor_student" target="uc_exam">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_student_exam_record" value="" style="endArrow=none;html=1;rounded=0;orthogonalLoop=1;jettySize=auto;strokeColor=#000000;" edge="1" parent="1" source="actor_student" target="uc_exam_record">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_student_forum" value="" style="endArrow=none;html=1;rounded=0;orthogonalLoop=1;jettySize=auto;strokeColor=#000000;" edge="1" parent="1" source="actor_student" target="uc_forum">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_student_message" value="" style="endArrow=none;html=1;rounded=0;orthogonalLoop=1;jettySize=auto;strokeColor=#000000;" edge="1" parent="1" source="actor_student" target="uc_message">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_student_profile" value="" style="endArrow=none;html=1;rounded=0;orthogonalLoop=1;jettySize=auto;strokeColor=#000000;" edge="1" parent="1" source="actor_student" target="uc_profile">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

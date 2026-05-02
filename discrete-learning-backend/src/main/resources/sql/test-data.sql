@@ -1,21 +1,20 @@
 USE `discrete_learning`;
 
 -- 1) 测试账号（可重复执行）
--- 演示主账号使用 teacher01、student01、student02、student03；admin 仅保留为兼容账号
+-- 演示主账号使用 teacher01、student01、student02、student03
 -- 密码统一为 123456（当前登录逻辑兼容明文与加密）
-INSERT INTO `sys_user` (`id`, `username`, `password`, `real_name`, `role`, `phone`, `status`, `create_time`)
+INSERT INTO `sys_user` (`id`, `username`, `password`, `real_name`, `role`, `phone`, `email`, `create_time`)
 VALUES
-  (2001, 'admin', '123456', 'admin', 'ADMIN', '13800000000', 1, NOW()),
-  (2002, 'teacher01', '123456', 'teacher01', 'TEACHER', '13800020001', 1, NOW()),
-  (2003, 'student01', '123456', 'student01', 'STUDENT', '13800010001', 1, NOW()),
-  (2004, 'student02', '123456', 'student02', 'STUDENT', '13800010002', 1, NOW()),
-  (2005, 'student03', '123456', 'student03', 'STUDENT', '13800010003', 1, NOW())
+  (2002, 'teacher01', '123456', 'teacher01', 'TEACHER', '13800020001', 'teacher01@example.com', NOW()),
+  (2003, 'student01', '123456', 'student01', 'STUDENT', '13800010001', 'student01@example.com', NOW()),
+  (2004, 'student02', '123456', 'student02', 'STUDENT', '13800010002', 'student02@example.com', NOW()),
+  (2005, 'student03', '123456', 'student03', 'STUDENT', '13800010003', 'student03@example.com', NOW())
 ON DUPLICATE KEY UPDATE
   `password` = VALUES(`password`),
   `real_name` = VALUES(`real_name`),
   `role` = VALUES(`role`),
   `phone` = VALUES(`phone`),
-  `status` = VALUES(`status`);
+  `email` = VALUES(`email`);
 
 -- 2) 固定班级：离散数学一班（授课教师 teacher01）
 SET @teacher_id = (SELECT `id` FROM `sys_user` WHERE `username` = 'teacher01' LIMIT 1);

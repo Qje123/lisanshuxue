@@ -14,6 +14,7 @@ export interface LoginUser {
   username: string
   realName: string
   role: string
+  email?: string
 }
 
 export interface LoginResponse extends LoginUser {
@@ -26,11 +27,13 @@ export interface UserProfile {
   realName: string
   role: string
   phone?: string
+  email?: string
 }
 
 export interface UpdateProfilePayload {
   realName: string
   phone?: string
+  email?: string
 }
 
 export interface ChangePasswordPayload {

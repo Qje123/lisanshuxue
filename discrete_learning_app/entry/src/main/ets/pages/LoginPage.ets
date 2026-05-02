@@ -22,6 +22,7 @@ struct LoginPage {
   @State registerPassword: string = '';
   @State registerRealName: string = '';
   @State registerPhone: string = '';
+  @State registerEmail: string = '';
   @State selectedClassId: string = '';
   @State selectedClassIndex: number = 0;
   @State isLoading: boolean = false;
@@ -150,6 +151,11 @@ struct LoginPage {
       promptAction.showToast({ message: '请输入正确的手机号' });
       return;
     }
+    if (this.registerEmail.trim().length > 0
+      && !/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(this.registerEmail.trim())) {
+      promptAction.showToast({ message: '请输入正确的邮箱' });
+      return;
+    }
     if (this.selectedClassId.length === 0) {
       promptAction.showToast({ message: '请选择班级' });
       return;
@@ -161,6 +167,7 @@ struct LoginPage {
       password: this.registerPassword.trim(),
       realName: this.registerRealName.trim(),
       phone: this.registerPhone.trim(),
+      email: this.registerEmail.trim(),
       classId: this.selectedClassId
     };
 
@@ -187,6 +194,7 @@ struct LoginPage {
     this.registerPassword = '';
     this.registerRealName = '';
     this.registerPhone = '';
+    this.registerEmail = '';
     if (this.classOptions.length > 0) {
       this.selectedClassId = this.classOptions[0].id;
       this.selectedClassIndex = 0;
@@ -227,52 +235,54 @@ struct LoginPage {
   @Builder TabItem(title: string, index: number) {
     Column() {
       Text(title)
-        .fontSize(22)
-        .fontWeight(FontWeight.Bold)
-        .fontColor(this.isTabActive(index) ? '#1677FF' : '#A6A6A6')
-        .margin({ bottom: 10 })
+        .fontSize(18)
+        .fontWeight(this.isTabActive(index) ? FontWeight.Bold : FontWeight.Medium)
+        .fontColor(this.isTabActive(index) ? '#1677FF' : '#8C8C8C')
+        .margin({ bottom: 8 })
       Divider()
-        .width('100%')
-        .height(3)
-        .color(this.isTabActive(index) ? '#1677FF' : '#FFFFFF')
+        .width(24)
+        .strokeWidth(3)
+        .color(this.isTabActive(index) ? '#1677FF' : Color.Transparent)
+        .lineCap(LineCapStyle.Round)
     }
     .width('50%')
-    .padding({ top: 10, bottom: 10 })
+    .padding({ top: 12, bottom: 8 })
     .onClick(() => {
       this.switchTab(index);
     })
+    .animation({ duration: 200, curve: Curve.EaseInOut })
   }
 
   build() {
     Stack({ alignContent: Alignment.Top }) {
       Column()
         .width('100%')
-        .height('38%')
+        .height('35%')
         .linearGradient({
           direction: GradientDirection.Bottom,
           colors: [['#4facfe', 0.0], ['#00c6ff', 1.0]]
         })
-        .borderRadius({ bottomLeft: 40, bottomRight: 40 })
+        .borderRadius({ bottomLeft: 32, bottomRight: 32 })
 
       Scroll() {
         Column() {
           Column() {
             Image($r('app.media.app_icon'))
-              .width(78)
-              .height(78)
-              .borderRadius(18)
-              .shadow({ radius: 10, color: 'rgba(0,0,0,0.12)', offsetX: 0, offsetY: 5 })
+              .width(72)
+              .height(72)
+              .borderRadius(16)
+              .shadow({ radius: 8, color: 'rgba(0,0,0,0.1)', offsetX: 0, offsetY: 4 })
             Text('离散数学学习平台')
-              .fontSize(28)
+              .fontSize(24)
               .fontWeight(FontWeight.Bold)
               .fontColor(Color.White)
-              .margin({ top: 14 })
-            Text('学生端学习应用')
-              .fontSize(15)
-              .fontColor('rgba(255,255,255,0.88)')
-              .margin({ top: 6 })
+              .margin({ top: 16 })
+            Text('专注离散数学，轻松高效学习')
+              .fontSize(14)
+              .fontColor('rgba(255,255,255,0.85)')
+              .margin({ top: 8 })
           }
-          .margin({ top: 70, bottom: 28 })
+          .margin({ top: 60, bottom: 30 })
 
           Column() {
             Row() {
@@ -288,12 +298,12 @@ struct LoginPage {
               this.RegisterForm()
             }
           }
-          .width('86%')
-          .padding({ left: 24, right: 24, top: 20, bottom: 24 })
+          .width('90%')
+          .padding({ left: 24, right: 24, top: 16, bottom: 32 })
           .backgroundColor(Color.White)
-          .borderRadius(20)
-          .shadow({ radius: 20, color: 'rgba(0,0,0,0.08)', offsetX: 0, offsetY: 10 })
-          .margin({ bottom: 26 })
+          .borderRadius(24)
+          .shadow({ radius: 24, color: 'rgba(0,0,0,0.06)', offsetX: 0, offsetY: 12 })
+          .margin({ bottom: 40 })
         }
         .width('100%')
         .alignItems(HorizontalAlign.Center)
@@ -307,37 +317,38 @@ struct LoginPage {
 
   @Builder LoginForm() {
     Column() {
-      TextInput({ text: this.loginUsername, placeholder: '请输入用户名' })
+      TextInput({ text: this.loginUsername, placeholder: '用户名/账号' })
         .type(InputType.Normal)
-        .height(50)
+        .height(52)
         .width('100%')
-        .backgroundColor('#F7F7F7')
-        .borderRadius(10)
-        .padding({ left: 15, right: 15 })
-        .margin({ bottom: 18 })
+        .backgroundColor('#F5F7FA')
+        .borderRadius(12)
+        .margin({ bottom: 16 })
+        .padding({ left: 16, right: 16 })
         .onChange((value: string) => {
           this.loginUsername = value;
         })
 
-      TextInput({ text: this.loginPassword, placeholder: '请输入密码' })
+      TextInput({ text: this.loginPassword, placeholder: '密码' })
         .type(InputType.Password)
-        .height(50)
+        .height(52)
         .width('100%')
-        .backgroundColor('#F7F7F7')
-        .borderRadius(10)
-        .padding({ left: 15, right: 15 })
+        .backgroundColor('#F5F7FA')
+        .borderRadius(12)
         .margin({ bottom: 28 })
+        .padding({ left: 16, right: 16 })
         .onChange((value: string) => {
           this.loginPassword = value;
         })
 
-      Button(this.isLoading ? '登录中...' : '登录')
+      Button(this.isLoading ? '登录中...' : '登 录')
         .width('100%')
-        .height(48)
-        .fontSize(18)
+        .height(52)
+        .fontSize(16)
+        .fontWeight(FontWeight.Medium)
         .fontColor(Color.White)
         .backgroundColor('#1677FF')
-        .borderRadius(10)
+        .borderRadius(12)
         .onClick(async () => {
           await this.handleLogin();
         })
@@ -347,52 +358,64 @@ struct LoginPage {
 
   @Builder RegisterForm() {
     Column() {
-      TextInput({ text: this.registerUsername, placeholder: '请输入用户名' })
+      TextInput({ text: this.registerUsername, placeholder: '用户名 (至少4位)' })
         .type(InputType.Normal)
-        .height(50)
+        .height(52)
         .width('100%')
-        .backgroundColor('#F7F7F7')
-        .borderRadius(10)
-        .padding({ left: 15, right: 15 })
+        .backgroundColor('#F5F7FA')
+        .borderRadius(12)
         .margin({ bottom: 16 })
+        .padding({ left: 16, right: 16 })
         .onChange((value: string) => {
           this.registerUsername = value;
         })
 
-      TextInput({ text: this.registerPassword, placeholder: '请输入密码' })
+      TextInput({ text: this.registerPassword, placeholder: '密码 (至少6位)' })
         .type(InputType.Password)
-        .height(50)
+        .height(52)
         .width('100%')
-        .backgroundColor('#F7F7F7')
-        .borderRadius(10)
-        .padding({ left: 15, right: 15 })
+        .backgroundColor('#F5F7FA')
+        .borderRadius(12)
         .margin({ bottom: 16 })
+        .padding({ left: 16, right: 16 })
         .onChange((value: string) => {
           this.registerPassword = value;
         })
 
-      TextInput({ text: this.registerRealName, placeholder: '请输入姓名' })
+      TextInput({ text: this.registerRealName, placeholder: '真实姓名' })
         .type(InputType.Normal)
-        .height(50)
+        .height(52)
         .width('100%')
-        .backgroundColor('#F7F7F7')
-        .borderRadius(10)
-        .padding({ left: 15, right: 15 })
+        .backgroundColor('#F5F7FA')
+        .borderRadius(12)
         .margin({ bottom: 16 })
+        .padding({ left: 16, right: 16 })
         .onChange((value: string) => {
           this.registerRealName = value;
         })
 
-      TextInput({ text: this.registerPhone, placeholder: '请输入手机号' })
-        .type(InputType.Normal)
-        .height(50)
+      TextInput({ text: this.registerPhone, placeholder: '手机号' })
+        .type(InputType.PhoneNumber)
+        .height(52)
         .width('100%')
-        .backgroundColor('#F7F7F7')
-        .borderRadius(10)
-        .padding({ left: 15, right: 15 })
+        .backgroundColor('#F5F7FA')
+        .borderRadius(12)
         .margin({ bottom: 16 })
+        .padding({ left: 16, right: 16 })
         .onChange((value: string) => {
           this.registerPhone = value;
+        })
+
+      TextInput({ text: this.registerEmail, placeholder: '邮箱（选填）' })
+        .type(InputType.Email)
+        .height(52)
+        .width('100%')
+        .backgroundColor('#F5F7FA')
+        .borderRadius(12)
+        .margin({ bottom: 16 })
+        .padding({ left: 16, right: 16 })
+        .onChange((value: string) => {
+          this.registerEmail = value;
         })
 
       if (this.isClassLoading) {
@@ -401,23 +424,25 @@ struct LoginPage {
           .fontColor('#999999')
           .width('100%')
           .margin({ bottom: 24 })
+          .textAlign(TextAlign.Center)
       } else if (this.classOptions.length === 0) {
         Text('暂无可选班级，请联系教师先创建班级')
           .fontSize(13)
           .fontColor('#999999')
           .width('100%')
           .margin({ bottom: 24 })
+          .textAlign(TextAlign.Center)
       } else {
         Select(this.getClassSelectOptions())
           .selected(this.selectedClassIndex)
           .value(this.getSelectedClassName())
           .font({ size: 15, weight: FontWeight.Regular })
-          .fontColor('#666666')
+          .fontColor('#333333')
           .width('100%')
-          .height(50)
-          .backgroundColor('#F7F7F7')
-          .borderRadius(10)
-          .padding({ left: 6, right: 6 })
+          .height(52)
+          .backgroundColor('#F5F7FA')
+          .borderRadius(12)
+          .padding({ left: 16, right: 16 })
           .margin({ bottom: 24 })
           .onSelect((index: number) => {
             this.selectedClassIndex = index;
@@ -425,13 +450,14 @@ struct LoginPage {
           })
       }
 
-      Button(this.isLoading ? '注册中...' : '注册')
+      Button(this.isLoading ? '注册中...' : '注 册')
         .width('100%')
-        .height(48)
-        .fontSize(18)
+        .height(52)
+        .fontSize(16)
+        .fontWeight(FontWeight.Medium)
         .fontColor(Color.White)
         .backgroundColor('#1677FF')
-        .borderRadius(10)
+        .borderRadius(12)
         .onClick(async () => {
           await this.handleRegister();
         })

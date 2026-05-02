@@ -49,7 +49,7 @@
           </template>
         </el-table-column>
         <el-table-column prop="submissionCount" label="提交数" width="90" align="center" />
-        <el-table-column label="操作" width="240" fixed="right">
+        <el-table-column label="操作" width="280" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="goSubmissions(row)">提交列表</el-button>
             <el-button link type="primary" @click="openEditDialog(row)">编辑</el-button>

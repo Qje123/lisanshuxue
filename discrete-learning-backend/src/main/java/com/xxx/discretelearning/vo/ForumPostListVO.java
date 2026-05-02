@@ -11,6 +11,7 @@ public class ForumPostListVO {
 
     private Long postId;
     private String title;
+    private String postType;
     private String contentSummary;
     private String userName;
     private LocalDateTime createTime;

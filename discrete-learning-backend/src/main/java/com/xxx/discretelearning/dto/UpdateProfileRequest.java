@@ -14,4 +14,7 @@ public class UpdateProfileRequest {
 
     @Pattern(regexp = "^$|^1\\d{10}$", message = "phone格式不正确")
     private String phone;
+
+    @Pattern(regexp = "^$|^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$", message = "email格式不正确")
+    private String email;
 }

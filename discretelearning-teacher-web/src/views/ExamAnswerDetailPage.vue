@@ -89,6 +89,10 @@ interface RawTeacherExamAnswerDetailItem {
   questionId: string | number
   questionType?: string | null
   stem?: string | null
+  optionA?: string | null
+  optionB?: string | null
+  optionC?: string | null
+  optionD?: string | null
   studentAnswer?: string | null
   correctAnswer?: string | null
   isCorrect?: number | null
@@ -150,6 +154,10 @@ function normalizeAnswer(item: RawTeacherExamAnswerDetailItem): TeacherExamAnswe
     questionId: String(item.questionId),
     questionType: item.questionType === 'JUDGE' ? 'JUDGE' : 'SINGLE',
     stem: item.stem ?? '',
+    optionA: item.optionA ?? '',
+    optionB: item.optionB ?? '',
+    optionC: item.optionC ?? '',
+    optionD: item.optionD ?? '',
     studentAnswer: item.studentAnswer ?? '',
     correctAnswer: item.correctAnswer ?? '',
     isCorrect: Number(item.isCorrect ?? 0),

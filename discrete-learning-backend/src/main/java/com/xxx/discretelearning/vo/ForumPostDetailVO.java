@@ -11,6 +11,7 @@ public class ForumPostDetailVO {
 
     private Long postId;
     private String title;
+    private String postType;
     private String content;
     private Long userId;
     private String userName;

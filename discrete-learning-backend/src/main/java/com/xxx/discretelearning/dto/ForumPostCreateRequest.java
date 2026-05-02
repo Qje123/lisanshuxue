@@ -1,6 +1,7 @@
 package com.xxx.discretelearning.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
@@ -13,4 +14,8 @@ public class ForumPostCreateRequest {
 
     @NotBlank(message = "content不能为空")
     private String content;
+
+    @NotBlank(message = "postType不能为空")
+    @Pattern(regexp = "STUDY|HELP|EXAM|EXPERIENCE", message = "postType必须为STUDY/HELP/EXAM/EXPERIENCE")
+    private String postType;
 }

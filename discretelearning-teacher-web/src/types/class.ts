@@ -13,7 +13,7 @@ export interface TeacherClassMemberItem {
   realName: string
   role: string
   phone: string
-  status: number | null
+  email: string
   joinTime: string
 }
 

@@ -8,6 +8,7 @@ interface StudentProfilePageParams {
   realName?: string;
   username?: string;
   phone?: string;
+  email?: string;
   className?: string;
   role?: string;
 }
@@ -18,6 +19,7 @@ struct StudentProfilePage {
   @State realName: string = '';
   @State username: string = '';
   @State phone: string = '';
+  @State email: string = '';
   @State className: string = '';
   @State role: string = '';
   @State isLoading: boolean = false;
@@ -28,6 +30,7 @@ struct StudentProfilePage {
     this.realName = params && params.realName ? params.realName : '未同步';
     this.username = params && params.username ? params.username : '未同步';
     this.phone = params && params.phone && params.phone !== '未填写' ? params.phone : '';
+    this.email = params && params.email && params.email !== '未填写' ? params.email : '';
     this.className = params && params.className ? params.className : '暂未分班';
     this.role = params && params.role ? params.role : '学生';
     await this.loadProfile();
@@ -43,6 +46,7 @@ struct StudentProfilePage {
       this.realName = res.data.realName ? res.data.realName : '';
       this.username = res.data.username ? res.data.username : this.username;
       this.phone = res.data.phone ? res.data.phone : '';
+      this.email = res.data.email ? res.data.email : '';
       this.role = this.getRoleText(res.data.role);
     } catch (err) {
       console.error('Failed to load student profile:', JSON.stringify(err));
@@ -65,6 +69,10 @@ struct StudentProfilePage {
     return this.phone.trim().length > 0 ? this.phone : '未填写';
   }
 
+  getEmailDisplayText(): string {
+    return this.email.trim().length > 0 ? this.email : '未填写';
+  }
+
   async submitProfile(): Promise<void> {
     if (this.realName.trim().length === 0) {
       promptAction.showToast({ message: '请输入姓名' });
@@ -74,10 +82,16 @@ struct StudentProfilePage {
       promptAction.showToast({ message: '请输入正确的手机号' });
       return;
     }
+    if (this.email.trim().length > 0
+      && !/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(this.email.trim())) {
+      promptAction.showToast({ message: '请输入正确的邮箱' });
+      return;
+    }
 
     const payload: UpdateProfilePayload = {
       realName: this.realName.trim(),
-      phone: this.phone.trim()
+      phone: this.phone.trim(),
+      email: this.email.trim()
     };
 
     this.isSubmitting = true;
@@ -90,6 +104,7 @@ struct StudentProfilePage {
       this.realName = res.data.realName ? res.data.realName : '';
       this.username = res.data.username ? res.data.username : this.username;
       this.phone = res.data.phone ? res.data.phone : '';
+      this.email = res.data.email ? res.data.email : '';
       this.role = this.getRoleText(res.data.role);
       const cacheUser: UserInfo = {
         userId: res.data.userId,
@@ -97,7 +112,8 @@ struct StudentProfilePage {
         username: res.data.username,
         realName: res.data.realName,
         role: res.data.role,
-        phone: res.data.phone
+        phone: res.data.phone,
+        email: res.data.email
       };
       await AuthUtil.saveUserInfo(cacheUser);
       promptAction.showToast({ message: '个人资料保存成功' });
@@ -221,6 +237,23 @@ struct StudentProfilePage {
                 this.phone = value;
               })
 
+            Text('邮箱')
+              .fontSize(14)
+              .fontColor('#8A93A6')
+              .width('100%')
+              .margin({ bottom: 8 })
+            TextInput({ text: this.email, placeholder: '请输入邮箱（选填）' })
+              .type(InputType.Normal)
+              .height(48)
+              .width('100%')
+              .backgroundColor('#F5F7FA')
+              .borderRadius(12)
+              .padding({ left: 14, right: 14 })
+              .margin({ bottom: 12 })
+              .onChange((value: string) => {
+                this.email = value;
+              })
+
             if (this.isLoading) {
               Text('资料加载中...')
                 .fontSize(13)
@@ -245,6 +278,7 @@ struct StudentProfilePage {
 
             this.InfoRow('学号', this.username)
             this.InfoRow('手机号展示', this.getPhoneDisplayText())
+            this.InfoRow('邮箱展示', this.getEmailDisplayText())
             this.InfoRow('班级', this.className)
             this.InfoRow('角色', this.role)
           }

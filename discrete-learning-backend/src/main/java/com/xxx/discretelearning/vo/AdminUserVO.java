@@ -14,6 +14,6 @@ public class AdminUserVO {
     private String realName;
     private String role;
     private String phone;
-    private Integer status;
+    private String email;
     private LocalDateTime createTime;
 }

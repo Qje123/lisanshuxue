@@ -99,7 +99,7 @@ public class QuestionServiceImpl implements QuestionService {
     }
 
     @Override
-    public List<QuestionVO> list(Long teacherId, Long chapterId, String questionType, String keyword) {
+    public List<QuestionVO> list(Long teacherId, Long chapterId, String questionType, BigDecimal score, String keyword) {
         LambdaQueryWrapper<Question> wrapper = new LambdaQueryWrapper<Question>()
                 .eq(Question::getTeacherId, teacherId)
                 .orderByDesc(Question::getUpdateTime)
@@ -110,6 +110,9 @@ public class QuestionServiceImpl implements QuestionService {
         }
         if (StringUtils.hasText(questionType)) {
             wrapper.eq(Question::getQuestionType, normalizeQuestionType(questionType));
+        }
+        if (score != null) {
+            wrapper.eq(Question::getScore, score);
         }
         if (StringUtils.hasText(keyword)) {
             wrapper.like(Question::getStem, keyword);

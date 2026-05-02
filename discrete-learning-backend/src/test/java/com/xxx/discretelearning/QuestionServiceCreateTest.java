@@ -17,8 +17,6 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
-
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -63,7 +61,7 @@ class QuestionServiceCreateTest {
         request.setOptionD("4");
         request.setCorrectAnswer("B");
         request.setAnalysis("测试解析");
-        request.setScore(new BigDecimal("5"));
+        request.setScore(new java.math.BigDecimal("5"));
 
         assertDoesNotThrow(() -> questionService.create(teacher.getId(), request));
     }

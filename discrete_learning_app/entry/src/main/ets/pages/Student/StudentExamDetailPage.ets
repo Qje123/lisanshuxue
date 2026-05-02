@@ -125,14 +125,82 @@ struct StudentExamDetailPage {
     return wrongAnswers;
   }
 
+  getScoreColor(): string {
+    const myScore = Number.parseFloat(this.detailMyTotalScore) || 0;
+    const totalScore = Number.parseFloat(this.detailPaperTotalScore) || 100;
+    if (totalScore > 0 && myScore / totalScore < 0.6) {
+      return '#D95C5C'; // Red for fail
+    }
+    return '#2E9B57'; // Green for pass
+  }
+
+  getOptionLabelColor(label: string, studentAnswer: string | undefined, correctAnswer: string): string {
+    if (label === correctAnswer) return '#2E9B57';
+    if (label === studentAnswer && label !== correctAnswer) return '#D95C5C';
+    return '#5D6785';
+  }
+
+  getOptionLabelBgColor(label: string, studentAnswer: string | undefined, correctAnswer: string): string {
+    if (label === correctAnswer) return '#EDF8F1';
+    if (label === studentAnswer && label !== correctAnswer) return '#FFF1F1';
+    return '#F2F3F5';
+  }
+
+  getOptionTextColor(label: string, studentAnswer: string | undefined, correctAnswer: string): string {
+    if (label === correctAnswer) return '#2E9B57';
+    if (label === studentAnswer && label !== correctAnswer) return '#D95C5C';
+    return '#1F2430';
+  }
+
+  getOptionBgColor(label: string, studentAnswer: string | undefined, correctAnswer: string): string {
+    if (label === correctAnswer) return '#F2FAF5';
+    if (label === studentAnswer && label !== correctAnswer) return '#FFF7F7';
+    return 'transparent';
+  }
+
+  getOptionBorderColor(label: string, studentAnswer: string | undefined, correctAnswer: string): string {
+    if (label === correctAnswer) return '#A8DDBA';
+    if (label === studentAnswer && label !== correctAnswer) return '#F3BABA';
+    return '#E5E7EB';
+  }
+
+  @Builder OptionItem(label: string, text: string, studentAnswer: string | undefined, correctAnswer: string) {
+    Row() {
+      Text(label)
+        .fontSize(14)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(this.getOptionLabelColor(label, studentAnswer, correctAnswer))
+        .width(28)
+        .height(28)
+        .textAlign(TextAlign.Center)
+        .backgroundColor(this.getOptionLabelBgColor(label, studentAnswer, correctAnswer))
+        .borderRadius(14)
+        .margin({ right: 12 })
+
+      Text(text)
+        .fontSize(15)
+        .fontColor(this.getOptionTextColor(label, studentAnswer, correctAnswer))
+        .layoutWeight(1)
+        .lineHeight(22)
+    }
+    .width('100%')
+    .padding({ left: 12, right: 12, top: 10, bottom: 10 })
+    .backgroundColor(this.getOptionBgColor(label, studentAnswer, correctAnswer))
+    .borderRadius(8)
+    .margin({ bottom: 8 })
+    .borderWidth(1)
+    .borderColor(this.getOptionBorderColor(label, studentAnswer, correctAnswer))
+    .alignItems(VerticalAlign.Center)
+  }
+
   @Builder FilterChip(label: string, value: string) {
     Text(label)
       .fontSize(14)
-      .fontColor(this.currentFilter === value ? Color.White : '#5D6785')
-      .padding({ left: 14, right: 14, top: 8, bottom: 8 })
-      .backgroundColor(this.currentFilter === value ? '#4E7CFF' : '#EEF2FF')
+      .fontColor(this.currentFilter === value ? '#2E5BFF' : '#5D6785')
+      .padding({ left: 16, right: 16, top: 6, bottom: 6 })
+      .backgroundColor(this.currentFilter === value ? '#EAEFFF' : '#F2F3F5')
       .borderRadius(16)
-      .margin({ right: 10 })
+      .margin({ right: 12 })
       .onClick(() => {
         this.currentFilter = value;
       })
@@ -141,17 +209,15 @@ struct StudentExamDetailPage {
   build() {
     Column() {
       Row() {
-
         Text('答题详情')
           .fontSize(20)
           .fontWeight(FontWeight.Bold)
-          .fontColor('#333333')
+          .fontColor('#1F2430')
         Blank()
       }
       .width('100%')
-      .padding({ top: 20, bottom: 20, left: 20, right: 20 })
+      .padding({ top: 16, bottom: 12, left: 20, right: 20 })
       .backgroundColor(Color.White)
-      .shadow({ radius: 10, color: 'rgba(0,0,0,0.05)', offsetX: 0, offsetY: 2 })
       .alignItems(VerticalAlign.Center)
 
       Scroll() {
@@ -159,42 +225,45 @@ struct StudentExamDetailPage {
           if (this.isLoading) {
             Column() {
               LoadingProgress()
-                .width(40)
-                .height(40)
-                .color('#FFB300')
+                .width(36)
+                .height(36)
+                .color('#2E5BFF')
               Text('加载中...')
                 .fontSize(14)
-                .fontColor('#999999')
-                .margin({ top: 10 })
+                .fontColor('#8A93A6')
+                .margin({ top: 12 })
             }
             .width('100%')
-            .padding({ top: 48, bottom: 48 })
+            .padding({ top: 60, bottom: 60 })
           } else {
             Column() {
+              // 成绩概览卡片
               Column() {
                 Text(this.detailPaperTitle)
-                  .fontSize(22)
+                  .fontSize(18)
                   .fontWeight(FontWeight.Bold)
                   .fontColor('#1F2430')
                   .width('100%')
-                  .margin({ bottom: 14 })
-
-                Text(`本次得分：${this.formatScore(this.detailMyTotalScore)}`)
-                  .fontSize(28)
-                  .fontWeight(FontWeight.Bold)
-                  .fontColor('#2E9B57')
-                  .width('100%')
-                  .margin({ bottom: 12 })
+                  .margin({ bottom: 20 })
 
                 Row() {
                   Column() {
-                    Text('试卷总分')
+                    Text('得分')
                       .fontSize(13)
                       .fontColor('#8A93A6')
-                    Text(this.formatScore(this.detailPaperTotalScore))
-                      .fontSize(18)
-                      .fontWeight(FontWeight.Medium)
-                      .fontColor('#1F2430')
+                      .margin({ bottom: 4 })
+                    Row() {
+                      Text(this.formatScore(this.detailMyTotalScore))
+                        .fontSize(36)
+                        .fontWeight(FontWeight.Bold)
+                        .fontColor(this.getScoreColor())
+                      Text(` / ${this.formatScore(this.detailPaperTotalScore)}`)
+                        .fontSize(16)
+                        .fontWeight(FontWeight.Medium)
+                        .fontColor('#8A93A6')
+                        .margin({ bottom: 6, left: 4 })
+                    }
+                    .alignItems(VerticalAlign.Bottom)
                   }
                   .layoutWeight(1)
                   .alignItems(HorizontalAlign.Start)
@@ -203,8 +272,9 @@ struct StudentExamDetailPage {
                     Text('答对题数')
                       .fontSize(13)
                       .fontColor('#8A93A6')
+                      .margin({ bottom: 4 })
                     Text(`${this.getCorrectCount()} / ${this.detailAnswers.length}`)
-                      .fontSize(18)
+                      .fontSize(22)
                       .fontWeight(FontWeight.Medium)
                       .fontColor('#1F2430')
                   }
@@ -212,92 +282,116 @@ struct StudentExamDetailPage {
                   .alignItems(HorizontalAlign.Start)
                 }
                 .width('100%')
-                .margin({ bottom: 12 })
+                .margin({ bottom: 20 })
 
-                Text(`答题时长：${this.getDurationText(this.detailDurationMinutes)}｜提交时间：${this.detailSubmitTime}`)
-                  .fontSize(14)
-                  .fontColor('#666666')
-                  .width('100%')
+                Divider().color('#F2F3F5').margin({ bottom: 12 })
+
+                Row() {
+                  Text(`用时：${this.getDurationText(this.detailDurationMinutes)}`)
+                    .fontSize(12)
+                    .fontColor('#8A93A6')
+                  Text(`提交于：${this.detailSubmitTime}`)
+                    .fontSize(12)
+                    .fontColor('#8A93A6')
+                }
+                .width('100%')
+                .justifyContent(FlexAlign.SpaceBetween)
               }
               .width('100%')
-              .padding(18)
+              .padding({ top: 20, bottom: 16, left: 20, right: 20 })
               .margin({ bottom: 16 })
               .backgroundColor(Color.White)
-              .borderRadius(18)
-              .shadow({ radius: 10, color: 'rgba(31,36,48,0.04)', offsetX: 0, offsetY: 3 })
+              .borderRadius(16)
 
+              // 筛选标签
               Row() {
                 this.FilterChip('全部题目', 'ALL')
                 this.FilterChip('只看错题', 'WRONG_ONLY')
               }
               .width('100%')
-              .margin({ bottom: 16 })
+              .margin({ bottom: 16, left: 4 })
 
+              // 题目列表
               ForEach(this.getVisibleAnswers(), (item: StudentExamAnswerDetailItem, index: number) => {
                 Column() {
                   Row() {
-                    Text(`题目 ${index + 1}`)
-                      .fontSize(16)
-                      .fontWeight(FontWeight.Bold)
-                      .fontColor('#333333')
-                    Text(this.isAnswerCorrect(item) ? '回答正确' : '回答错误')
+                    Text(`${this.getQuestionTypeText(item.questionType)} | 第 ${index + 1} 题`)
+                      .fontSize(13)
+                      .fontColor('#8A93A6')
+                    Blank()
+                    Text(this.isAnswerCorrect(item) ? '正确' : '错误')
                       .fontSize(12)
                       .fontColor(this.isAnswerCorrect(item) ? '#2E9B57' : '#D95C5C')
-                      .padding({ left: 10, right: 10, top: 4, bottom: 4 })
+                      .padding({ left: 8, right: 8, top: 3, bottom: 3 })
                       .backgroundColor(this.isAnswerCorrect(item) ? '#EDF8F1' : '#FFF1F1')
-                      .borderRadius(12)
+                      .borderRadius(6)
                   }
                   .width('100%')
-                  .margin({ bottom: 8 })
-                  .justifyContent(FlexAlign.SpaceBetween)
+                  .margin({ bottom: 12 })
 
                   Text(item.stem)
                     .fontSize(16)
-                .fontWeight(FontWeight.Bold)
-                .fontColor('#333333')
-                .width('100%')
-                .margin({ bottom: 18 })
-
-                  Text(`题型：${this.getQuestionTypeText(item.questionType)}`)
-                    .fontSize(13)
-                    .fontColor('#666666')
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor('#1F2430')
                     .width('100%')
-                    .margin({ bottom: 4 })
+                    .margin({ bottom: 16 })
+                    .lineHeight(24)
 
-                  Text(`我的答案：${this.getAnswerText(item.studentAnswer, item.questionType)}`)
-                    .fontSize(13)
-                    .fontColor(this.isAnswerCorrect(item) ? '#43A047' : '#C62828')
-                    .width('100%')
-                    .margin({ bottom: 4 })
+                  if (!item.studentAnswer || item.studentAnswer.length === 0) {
+                    Text('未作答')
+                      .fontSize(14)
+                      .fontColor('#D95C5C')
+                      .width('100%')
+                      .margin({ bottom: 12 })
+                  }
 
-                  Text(`正确答案：${this.getAnswerText(item.correctAnswer, item.questionType)}`)
-                    .fontSize(13)
-                    .fontColor('#1E88E5')
-                    .width('100%')
-                    .margin({ bottom: 4 })
+                  // 答题结果区（选项展示）
+                  Column() {
+                    if (item.questionType === 'SINGLE') {
+                      if (item.optionA) {
+                        this.OptionItem('A', item.optionA, item.studentAnswer, item.correctAnswer)
+                      }
+                      if (item.optionB) {
+                        this.OptionItem('B', item.optionB, item.studentAnswer, item.correctAnswer)
+                      }
+                      if (item.optionC) {
+                        this.OptionItem('C', item.optionC, item.studentAnswer, item.correctAnswer)
+                      }
+                      if (item.optionD) {
+                        this.OptionItem('D', item.optionD, item.studentAnswer, item.correctAnswer)
+                      }
+                    } else if (item.questionType === 'JUDGE') {
+                      this.OptionItem('A', '正确', item.studentAnswer, item.correctAnswer)
+                      this.OptionItem('B', '错误', item.studentAnswer, item.correctAnswer)
+                    }
+                  }
+                  .width('100%')
+                  .margin({ bottom: item.analysis ? 14 : 0 })
 
-                  Text(`得分：${this.formatScore(item.score)}`)
-                    .fontSize(13)
-                    .fontColor('#666666')
+                  if (item.analysis) {
+                    Column() {
+                      Text('解析')
+                        .fontSize(13)
+                        .fontColor('#8A93A6')
+                        .margin({ bottom: 6 })
+                      Text(item.analysis)
+                        .fontSize(14)
+                        .fontColor('#5D6785')
+                        .lineHeight(22)
+                    }
                     .width('100%')
-                    .margin({ bottom: 4 })
-
-                  Text(`解析：${item.analysis ? item.analysis : '暂无解析'}`)
-                    .fontSize(13)
-                    .fontColor('#666666')
-                    .width('100%')
-                    .lineHeight(22)
+                    .alignItems(HorizontalAlign.Start)
+                  }
                 }
                 .width('100%')
-                .padding(16)
-                .margin({ bottom: 14 })
+                .padding(20)
+                .margin({ bottom: 12 })
                 .backgroundColor(Color.White)
                 .borderRadius(16)
-                .shadow({ radius: 10, color: 'rgba(0,0,0,0.03)', offsetX: 0, offsetY: 3 })
               })
             }
             .width('100%')
-            .padding(16)
+            .padding({ left: 16, right: 16, top: 8, bottom: 24 })
           }
         }
         .width('100%')
@@ -308,7 +402,7 @@ struct StudentExamDetailPage {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor('#F7F9FC')
+    .backgroundColor('#F4F5F7')
     .alignItems(HorizontalAlign.Start)
     .justifyContent(FlexAlign.Start)
   }

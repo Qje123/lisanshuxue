@@ -1,4 +1,29 @@
 :root {
+  /* Element Plus Theme Overrides - Blue & Orange */
+  --el-color-primary: #1677ff;
+  --el-color-primary-light-3: #4096ff;
+  --el-color-primary-light-5: #69b1ff;
+  --el-color-primary-light-7: #91caff;
+  --el-color-primary-light-8: #bae0ff;
+  --el-color-primary-light-9: #e6f4ff;
+  --el-color-primary-dark-2: #0958d9;
+
+  --el-color-danger: #ff5722;
+  --el-color-danger-light-3: #ff8a65;
+  --el-color-danger-light-5: #ffab91;
+  --el-color-danger-light-7: #ffccbc;
+  --el-color-danger-light-8: #fbe9e7;
+  --el-color-danger-light-9: #fdf3f1;
+  --el-color-danger-dark-2: #e64a19;
+
+  --teacher-primary-color: var(--el-color-primary);
+  --teacher-primary-hover: var(--el-color-primary-light-3);
+  --teacher-primary-active: var(--el-color-primary-dark-2);
+  --teacher-danger-color: var(--el-color-danger);
+  --teacher-danger-hover: var(--el-color-danger-light-3);
+  --teacher-danger-active: var(--el-color-danger-dark-2);
+  --teacher-border-soft: var(--el-color-primary-light-8);
+  --teacher-bg-soft: var(--el-color-primary-light-9);
   font-family:
     'PingFang SC', 'Microsoft YaHei', Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
     sans-serif;
@@ -31,4 +56,171 @@ body {
 a {
   color: inherit;
   text-decoration: none;
+}
+
+#app {
+  color: #1f2937;
+}
+
+.el-button {
+  --el-button-font-weight: 500;
+  border-radius: 2px;
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease,
+    border-color 0.18s ease,
+    background-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.el-button:not(.is-link):not(.el-button--text) {
+  min-height: 32px;
+  padding: 0 16px;
+}
+
+.el-button:hover:not(:disabled):not(.is-link):not(.el-button--text) {
+  transform: translateY(-1px);
+}
+
+.el-button:active:not(:disabled):not(.is-link):not(.el-button--text) {
+  transform: translateY(0);
+}
+
+.el-button--default {
+  --el-button-hover-text-color: var(--teacher-primary-color);
+  --el-button-hover-border-color: #bfd5ff;
+  --el-button-hover-bg-color: var(--teacher-bg-soft);
+}
+
+.el-button--primary {
+  --el-button-bg-color: var(--teacher-primary-color);
+  --el-button-border-color: var(--teacher-primary-color);
+  --el-button-hover-bg-color: var(--teacher-primary-hover);
+  --el-button-hover-border-color: var(--teacher-primary-hover);
+  --el-button-active-bg-color: var(--teacher-primary-active);
+  --el-button-active-border-color: var(--teacher-primary-active);
+}
+
+.el-button--primary.is-plain {
+  --el-button-text-color: var(--teacher-primary-color);
+  --el-button-bg-color: var(--teacher-bg-soft);
+  --el-button-border-color: #bfd5ff;
+  --el-button-hover-text-color: var(--teacher-primary-hover);
+  --el-button-hover-bg-color: #eef5ff;
+  --el-button-hover-border-color: #95bcff;
+}
+
+.el-button--danger.is-plain {
+  --el-button-hover-bg-color: #fff4f2;
+  --el-button-hover-border-color: #f3b3ab;
+}
+
+.el-button.is-link {
+  height: auto;
+  padding: 4px 2px;
+  font-weight: 600;
+}
+
+.el-button.is-link:hover:not(:disabled) {
+  transform: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.el-button.is-link + .el-button.is-link {
+  margin-left: 12px;
+}
+
+.page-actions .el-button,
+.toolbar .el-button,
+.el-dialog__footer .el-button,
+.header-right .el-button {
+  min-width: 88px;
+}
+
+.back-link.el-button.is-link {
+  padding-inline: 0;
+  font-weight: 600;
+}
+
+.header-right .header-logout-btn {
+  min-width: auto;
+  padding: 0 14px;
+  border-color: #f1c2bd;
+  color: #c45656;
+  background: #fff8f7;
+}
+
+.header-right .header-logout-btn:hover:not(:disabled) {
+  color: #b64848;
+  border-color: #e6aaa2;
+  background: #fff1ef;
+}
+
+/* Table Style Overrides to match the Teal Theme */
+.el-table th.el-table__cell {
+  background-color: #f5f7fa !important;
+  color: #606266;
+  font-weight: 600;
+}
+
+/* Override link buttons in table to look like solid small buttons */
+.el-table .el-table__body-wrapper .el-button.is-link {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 12px;
+  color: #fff;
+  border-radius: 2px;
+  font-weight: 400;
+  text-decoration: none !important;
+  background-color: var(--teacher-primary-color);
+  border: 1px solid var(--teacher-primary-color);
+}
+
+.el-table .el-table__body-wrapper .el-button.is-link:hover {
+  background-color: var(--teacher-primary-hover);
+  border-color: var(--teacher-primary-hover);
+  color: #fff;
+  transform: none;
+}
+
+.el-table .el-table__body-wrapper .el-button.is-link.el-button--danger {
+  background-color: var(--teacher-danger-color);
+  border-color: var(--teacher-danger-color);
+}
+
+.el-table .el-table__body-wrapper .el-button.is-link.el-button--danger:hover {
+  background-color: var(--teacher-danger-hover);
+  border-color: var(--teacher-danger-hover);
+}
+
+.el-table .el-table__body-wrapper .el-button.is-link.el-button--success {
+  background-color: #67c23a;
+  border-color: #67c23a;
+}
+
+.el-table .el-table__body-wrapper .el-button.is-link.el-button--warning {
+  background-color: #e6a23c;
+  border-color: #e6a23c;
+}
+
+/* Fix spacing between simulated solid buttons in table */
+.el-table .el-table__body-wrapper .el-button.is-link + .el-button.is-link,
+.el-table .el-table__body-wrapper .el-button.is-link + .el-popconfirm {
+  margin-left: 8px;
+}
+
+.el-table .el-table__body-wrapper .el-popconfirm + .el-button.is-link,
+.el-table .el-table__body-wrapper .el-popconfirm + .el-popconfirm {
+  margin-left: 8px;
+}
+
+.el-table .el-table__body-wrapper .el-popconfirm {
+  display: inline-block;
+  margin-left: 8px;
+}
+
+/* Force table action buttons to stay in one line if possible */
+.el-table .cell {
+  white-space: nowrap;
 }

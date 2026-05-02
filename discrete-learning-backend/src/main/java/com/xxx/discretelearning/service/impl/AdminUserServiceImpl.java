@@ -44,7 +44,7 @@ public class AdminUserServiceImpl implements AdminUserService {
         user.setRealName(request.getRealName());
         user.setRole(request.getRole());
         user.setPhone(request.getPhone());
-        user.setStatus(request.getStatus() == null ? 1 : request.getStatus());
+        user.setEmail(null);
         user.setCreateTime(LocalDateTime.now());
         sysUserMapper.insert(user);
 
@@ -64,9 +64,6 @@ public class AdminUserServiceImpl implements AdminUserService {
         if (StringUtils.hasText(request.getRole())) {
             existed.setRole(request.getRole());
         }
-        if (request.getStatus() != null) {
-            existed.setStatus(request.getStatus());
-        }
         sysUserMapper.updateById(existed);
     }
 
@@ -80,7 +77,10 @@ public class AdminUserServiceImpl implements AdminUserService {
             wrapper.eq(SysUser::getRole, role);
         }
         if (StringUtils.hasText(keyword)) {
-            wrapper.and(w -> w.like(SysUser::getUsername, keyword).or().like(SysUser::getRealName, keyword));
+            wrapper.and(w -> w.like(SysUser::getUsername, keyword)
+                    .or().like(SysUser::getRealName, keyword)
+                    .or().like(SysUser::getPhone, keyword)
+                    .or().like(SysUser::getEmail, keyword));
         }
         wrapper.orderByDesc(SysUser::getCreateTime);
 
@@ -92,14 +92,6 @@ public class AdminUserServiceImpl implements AdminUserService {
     @Override
     public AdminUserVO getById(Long id) {
         return toVO(requireUser(id));
-    }
-
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public void disable(Long id) {
-        SysUser existed = requireUser(id);
-        existed.setStatus(0);
-        sysUserMapper.updateById(existed);
     }
 
     private SysUser requireUser(Long id) {
@@ -117,7 +109,7 @@ public class AdminUserServiceImpl implements AdminUserService {
                 user.getRealName(),
                 user.getRole(),
                 user.getPhone(),
-                user.getStatus(),
+                user.getEmail(),
                 user.getCreateTime()
         );
     }

@@ -20,6 +20,9 @@ public class ForumPost {
 
     private String title;
 
+    @TableField("post_type")
+    private String postType;
+
     private String content;
 
     @TableField("create_time")

@@ -27,6 +27,11 @@
           <el-option label="单选题" value="SINGLE" />
           <el-option label="判断题" value="JUDGE" />
         </el-select>
+        <el-select v-model="filters.score" clearable placeholder="按分值筛选" class="toolbar-select">
+          <el-option label="2 分" :value="2" />
+          <el-option label="3 分" :value="3" />
+          <el-option label="5 分" :value="5" />
+        </el-select>
         <el-input
           v-model="filters.keyword"
           placeholder="按题干关键字搜索"
@@ -63,7 +68,7 @@
             {{ formatDateTime(row.updateTime || row.createTime) }}
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="180" fixed="right">
+        <el-table-column label="操作" width="220" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="openEditDialog(row)">编辑</el-button>
             <el-popconfirm title="确认删除该题目吗？" @confirm="handleDelete(row)">
@@ -143,7 +148,11 @@
             </el-select>
           </el-form-item>
           <el-form-item label="分值" required>
-            <el-input-number v-model="form.score" :min="1" :step="1" controls-position="right" />
+            <el-select v-model="form.score" placeholder="请选择分值">
+              <el-option label="2 分" :value="2" />
+              <el-option label="3 分" :value="3" />
+              <el-option label="5 分" :value="5" />
+            </el-select>
           </el-form-item>
         </div>
 
@@ -171,7 +180,8 @@
       <el-form label-position="top">
         <div class="import-help">
           <div>支持 `CSV`、`Excel xlsx`，模板第一列为 `章节标题`。</div>
-          <div>系统会按章节标题自动匹配章节；判断题固定为 `A=正确`、`B=错误`。</div>
+          <div>系统会按章节标题自动匹配章节；当前分值统一使用 `2/3/5` 三档。</div>
+          <div>判断题固定为 `A=正确`、`B=错误`。</div>
         </div>
         <el-form-item label="Excel/CSV 文件" required>
           <input
@@ -220,6 +230,26 @@ interface AnswerOption {
   value: 'A' | 'B' | 'C' | 'D'
 }
 
+interface QuestionFilters {
+  chapterId: string
+  questionType: '' | 'SINGLE' | 'JUDGE'
+  score: '' | number
+  keyword: string
+}
+
+interface QuestionFormState {
+  chapterId: string
+  questionType: 'SINGLE' | 'JUDGE'
+  stem: string
+  optionA: string
+  optionB: string
+  optionC: string
+  optionD: string
+  correctAnswer: 'A' | 'B' | 'C' | 'D'
+  analysis: string
+  score: number
+}
+
 interface RawTeacherQuestionItem {
   id: string | number
   chapterId?: string | number
@@ -253,13 +283,14 @@ const importResult = ref<TeacherQuestionImportResult | null>(null)
 const page = ref(1)
 const size = ref(10)
 
-const filters = reactive({
+const filters = reactive<QuestionFilters>({
   chapterId: '',
   questionType: '',
+  score: '',
   keyword: '',
 })
 
-const form = reactive<TeacherQuestionPayload>({
+const form = reactive<QuestionFormState>({
   chapterId: '',
   questionType: 'SINGLE',
   stem: '',
@@ -441,6 +472,7 @@ async function loadQuestions(): Promise<void> {
       params: {
         chapterId: filters.chapterId || undefined,
         questionType: filters.questionType || undefined,
+        score: filters.score || undefined,
         keyword: filters.keyword.trim() || undefined,
       },
     })

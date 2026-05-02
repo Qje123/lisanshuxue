@@ -1,7 +1,5 @@
 package com.xxx.discretelearning.dto;
 
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
@@ -15,10 +13,6 @@ public class AdminUserUpdateRequest {
     @Pattern(regexp = "^$|^1\\d{10}$", message = "phone格式不正确")
     private String phone;
 
-    @Pattern(regexp = "STUDENT|TEACHER|ADMIN", message = "role必须为STUDENT/TEACHER/ADMIN")
+    @Pattern(regexp = "STUDENT|TEACHER", message = "role必须为STUDENT/TEACHER")
     private String role;
-
-    @Min(value = 0, message = "status只能为0或1")
-    @Max(value = 1, message = "status只能为0或1")
-    private Integer status;
 }

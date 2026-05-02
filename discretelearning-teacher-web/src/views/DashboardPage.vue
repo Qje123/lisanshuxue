@@ -11,7 +11,7 @@
       <div class="section-header">
         <div>
           <h3>待办提醒</h3>
-          <p>根据当前已接入的作业、试卷和私信数据生成提醒。</p>
+          <p></p>
         </div>
       </div>
 
@@ -33,7 +33,7 @@
       <div class="section-header">
         <div>
           <h3>核心统计</h3>
-          <p>基于当前教师后台已接入的真实列表接口统计模块数量。</p>
+          <p></p>
         </div>
         <el-button :icon="Refresh" @click="loadDashboardData">刷新首页数据</el-button>
       </div>

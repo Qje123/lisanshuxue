@@ -15,7 +15,7 @@
         <div class="header-title">{{ currentTitle }}</div>
         <div class="header-right">
           <span class="welcome-text">你好，{{ authStore.displayName }}</span>
-          <el-button type="danger" plain @click="handleLogout">退出登录</el-button>
+          <el-button type="danger" plain class="header-logout-btn" @click="handleLogout">退出登录</el-button>
         </div>
       </el-header>
 

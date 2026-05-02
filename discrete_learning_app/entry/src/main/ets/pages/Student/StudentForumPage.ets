@@ -13,15 +13,22 @@ import {
 @Entry
 @Component
 struct StudentForumPage {
+  private readonly forumPostTypeValues: string[] = ['STUDY', 'HELP', 'EXAM', 'EXPERIENCE'];
+  private readonly forumPostTypeLabels: string[] = ['学习交流', '问题求助', '考试讨论', '经验分享'];
+  private readonly forumFilterValues: string[] = ['', 'STUDY', 'HELP', 'EXAM', 'EXPERIENCE'];
+  private readonly forumFilterLabels: string[] = ['全部', '学习交流', '问题求助', '考试讨论', '经验分享'];
   @State postList: ForumPostItem[] = [];
   @State replyList: ForumReplyItem[] = [];
   @State isLoading: boolean = false;
   @State showCreateForm: boolean = false;
   @State showDetail: boolean = false;
+  @State selectedFilterType: string = '';
+  @State selectedPostTypeIndex: number = 0;
   @State formTitle: string = '';
   @State formContent: string = '';
   @State detailPostId: string = '';
   @State detailTitle: string = '';
+  @State detailPostType: string = 'STUDY';
   @State detailContent: string = '';
   @State detailUserName: string = '';
   @State detailCreateTime: string = '';
@@ -35,7 +42,10 @@ struct StudentForumPage {
   async loadPosts(): Promise<void> {
     this.isLoading = true;
     try {
-      const res = await RequestUtil.get<ApiResult<ForumPostItem[]>>('/api/forum/posts');
+      const requestUrl = this.selectedFilterType.length > 0
+        ? `/api/forum/posts?postType=${this.selectedFilterType}`
+        : '/api/forum/posts';
+      const res = await RequestUtil.get<ApiResult<ForumPostItem[]>>(requestUrl);
       this.postList = res.code === 200 && res.data ? res.data : [];
     } catch (err) {
       console.error('Failed to load forum posts:', JSON.stringify(err));
@@ -46,6 +56,7 @@ struct StudentForumPage {
   }
 
   openCreateForm(): void {
+    this.selectedPostTypeIndex = 0;
     this.formTitle = '';
     this.formContent = '';
     this.showDetail = false;
@@ -54,6 +65,7 @@ struct StudentForumPage {
 
   closeCreateForm(): void {
     this.showCreateForm = false;
+    this.selectedPostTypeIndex = 0;
     this.formTitle = '';
     this.formContent = '';
   }
@@ -69,6 +81,7 @@ struct StudentForumPage {
     }
     const payload: ForumPostPayload = {
       title: this.formTitle.trim(),
+      postType: this.getSelectedPostTypeValue(),
       content: this.formContent.trim()
     };
     try {
@@ -103,6 +116,7 @@ struct StudentForumPage {
       }
       this.detailPostId = detailRes.data.postId;
       this.detailTitle = detailRes.data.title;
+      this.detailPostType = detailRes.data.postType ? detailRes.data.postType : 'STUDY';
       this.detailContent = detailRes.data.content;
       this.detailUserName = detailRes.data.userName ? detailRes.data.userName : '未知用户';
       this.detailCreateTime = this.formatDateTime(detailRes.data.createTime);
@@ -120,6 +134,7 @@ struct StudentForumPage {
     this.showDetail = false;
     this.detailPostId = '';
     this.detailTitle = '';
+    this.detailPostType = 'STUDY';
     this.detailContent = '';
     this.detailUserName = '';
     this.detailCreateTime = '';
@@ -172,6 +187,52 @@ struct StudentForumPage {
     return `${count} 条回复`;
   }
 
+  getPostTypeOptions(): SelectOption[] {
+    let options: SelectOption[] = [];
+    for (let i = 0; i < this.forumPostTypeLabels.length; i++) {
+      options.push({
+        value: this.forumPostTypeLabels[i]
+      });
+    }
+    return options;
+  }
+
+  getSelectedPostTypeValue(): string {
+    if (this.selectedPostTypeIndex < 0 || this.selectedPostTypeIndex >= this.forumPostTypeValues.length) {
+      return 'STUDY';
+    }
+    return this.forumPostTypeValues[this.selectedPostTypeIndex];
+  }
+
+  getSelectedPostTypeLabel(): string {
+    return this.getPostTypeLabel(this.getSelectedPostTypeValue());
+  }
+
+  getPostTypeLabel(postType: string | undefined): string {
+    if (!postType) {
+      return '学习交流';
+    }
+    const normalizedType = postType.trim().toUpperCase();
+    for (let i = 0; i < this.forumPostTypeValues.length; i++) {
+      if (this.forumPostTypeValues[i] === normalizedType) {
+        return this.forumPostTypeLabels[i];
+      }
+    }
+    return '学习交流';
+  }
+
+  isFilterActive(filterType: string): boolean {
+    return this.selectedFilterType === filterType;
+  }
+
+  async applyFilter(filterType: string): Promise<void> {
+    if (this.selectedFilterType === filterType) {
+      return;
+    }
+    this.selectedFilterType = filterType;
+    await this.loadPosts();
+  }
+
   getHeaderTitle(): string {
     if (this.showCreateForm) {
       return '发布帖子';
@@ -196,37 +257,64 @@ struct StudentForumPage {
     Column() {
       Row() {
         if (this.showCreateForm || this.showDetail) {
-          Text('<')
-            .fontSize(24)
-            .fontWeight(FontWeight.Medium)
-            .fontColor('#1F2430')
-            .width(28)
-            .textAlign(TextAlign.Center)
-            .onClick(() => {
-              this.handleHeaderBack();
-            })
+          Row() {
+            Text('<')
+              .fontSize(24)
+              .fontWeight(FontWeight.Medium)
+              .fontColor('#1F2430')
+          }
+          .width(88)
+          .justifyContent(FlexAlign.Start)
+          .onClick(() => {
+            this.handleHeaderBack();
+          })
+        } else {
+          Row()
+            .width(88)
         }
 
-        Text(this.getHeaderTitle())
-          .fontSize(20)
-          .fontWeight(FontWeight.Bold)
-          .fontColor('#333333')
-          .layoutWeight(1)
-          .textAlign(this.showCreateForm || this.showDetail ? TextAlign.Center : TextAlign.Start)
         if (this.showCreateForm || this.showDetail) {
-          Blank()
-            .width(28)
+          Text(this.getHeaderTitle())
+            .fontSize(20)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#333333')
+            .layoutWeight(1)
+            .textAlign(TextAlign.Center)
         } else {
-          Blank()
-          Button('发布帖子')
-            .fontSize(14)
-            .height(32)
-            .backgroundColor('#8E24AA')
-            .fontColor(Color.White)
-            .borderRadius(16)
-            .onClick(() => {
-              this.openCreateForm();
-            })
+          Row() {
+            Image($r('app.media.forum'))
+              .width(24)
+              .height(24)
+              .objectFit(ImageFit.Contain)
+              .margin({ right: 10 })
+
+            Text(this.getHeaderTitle())
+              .fontSize(20)
+              .fontWeight(FontWeight.Bold)
+              .fontColor('#333333')
+          }
+          .layoutWeight(1)
+          .justifyContent(FlexAlign.Center)
+        }
+
+        if (this.showCreateForm || this.showDetail) {
+          Row()
+            .width(88)
+        } else {
+          Row() {
+            Button('发布帖子')
+              .fontSize(14)
+              .height(32)
+              .width(88)
+              .backgroundColor('#8E24AA')
+              .fontColor(Color.White)
+              .borderRadius(16)
+              .onClick(() => {
+                this.openCreateForm();
+              })
+          }
+          .width(88)
+          .justifyContent(FlexAlign.End)
         }
       }
       .width('100%')
@@ -243,6 +331,27 @@ struct StudentForumPage {
               .fontColor('#8A93A6')
               .width('100%')
               .margin({ bottom: 16 })
+
+            Text('帖子类型')
+              .fontSize(14)
+              .fontColor('#333333')
+              .width('100%')
+              .margin({ bottom: 8 })
+
+            Select(this.getPostTypeOptions())
+              .selected(this.selectedPostTypeIndex)
+              .value(this.getSelectedPostTypeLabel())
+              .font({ size: 15, weight: FontWeight.Regular })
+              .fontColor('#666666')
+              .width('100%')
+              .height(46)
+              .backgroundColor('#F5F7FA')
+              .borderRadius(10)
+              .padding({ left: 6, right: 6 })
+              .margin({ bottom: 12 })
+              .onSelect((index: number) => {
+                this.selectedPostTypeIndex = index;
+              })
 
             TextInput({ text: this.formTitle, placeholder: '请输入帖子标题' })
               .height(46)
@@ -310,6 +419,18 @@ struct StudentForumPage {
                 .fontColor('#333333')
                 .width('100%')
                 .margin({ bottom: 10 })
+
+              Row() {
+                Text(this.getPostTypeLabel(this.detailPostType))
+                  .fontSize(12)
+                  .fontColor('#8E24AA')
+                  .backgroundColor('#F7E8FB')
+                  .borderRadius(10)
+                  .padding({ left: 10, right: 10, top: 4, bottom: 4 })
+              }
+              .width('100%')
+              .justifyContent(FlexAlign.Center)
+              .margin({ bottom: 10 })
 
               Row() {
                 Text(`楼主：${this.getDisplayUserName(this.detailUserName)}`)
@@ -442,18 +563,44 @@ struct StudentForumPage {
         .layoutWeight(1)
         .justifyContent(FlexAlign.Center)
         .alignItems(HorizontalAlign.Center)
-      } else if (this.postList.length === 0) {
-        Column() {
-          Text('暂无帖子，快来发布第一条讨论吧')
-            .fontSize(16)
-            .fontColor('#999999')
-        }
-        .width('100%')
-        .layoutWeight(1)
-        .justifyContent(FlexAlign.Center)
-        .alignItems(HorizontalAlign.Center)
       } else {
-        Scroll() {
+        Column() {
+          Scroll() {
+            Row({ space: 8 }) {
+              ForEach(this.forumFilterValues, (filterType: string, index?: number) => {
+                Text(this.forumFilterLabels[index !== undefined ? index : 0])
+                  .fontSize(13)
+                  .fontColor(this.isFilterActive(filterType) ? Color.White : '#6B7280')
+                  .backgroundColor(this.isFilterActive(filterType) ? '#8E24AA' : '#FFFFFF')
+                  .borderRadius(16)
+                  .padding({ left: 14, right: 14, top: 8, bottom: 8 })
+                  .border({
+                    width: 1,
+                    color: this.isFilterActive(filterType) ? '#8E24AA' : '#E5E7EB'
+                  })
+                  .onClick(async () => {
+                    await this.applyFilter(filterType);
+                  })
+              })
+            }
+          }
+          .width('100%')
+          .scrollable(ScrollDirection.Horizontal)
+          .scrollBar(BarState.Off)
+          .margin({ left: 15, right: 15, top: 12, bottom: 8 })
+
+          if (this.postList.length === 0) {
+            Column() {
+              Text('当前标签下暂无帖子')
+                .fontSize(16)
+                .fontColor('#999999')
+            }
+            .width('100%')
+            .layoutWeight(1)
+            .justifyContent(FlexAlign.Center)
+            .alignItems(HorizontalAlign.Center)
+          } else {
+            Scroll() {
           Column() {
             ForEach(this.postList, (item: ForumPostItem, index?: number) => {
               Column() {
@@ -462,7 +609,19 @@ struct StudentForumPage {
                   .fontWeight(FontWeight.Bold)
                   .fontColor('#333333')
                   .width('100%')
-                  .margin({ bottom: 8 })
+                  .margin({ bottom: 6 })
+
+                Row() {
+                  Text(this.getPostTypeLabel(item.postType))
+                    .fontSize(12)
+                    .fontColor('#8E24AA')
+                    .backgroundColor('#F7E8FB')
+                    .borderRadius(10)
+                    .padding({ left: 10, right: 10, top: 4, bottom: 4 })
+                }
+                .width('100%')
+                .justifyContent(FlexAlign.Center)
+                .margin({ bottom: 8 })
 
                 Row() {
                   Text(`楼主：${this.getDisplayUserName(item.userName)}`)
@@ -508,12 +667,16 @@ struct StudentForumPage {
           .alignItems(HorizontalAlign.Start)
           .justifyContent(FlexAlign.Start)
           .padding({ top: 8, bottom: 20 })
+            }
+            .width('100%')
+            .layoutWeight(1)
+            .padding({ left: 15, right: 15 })
+            .scrollBar(BarState.Off)
+            .align(Alignment.TopStart)
+          }
         }
         .width('100%')
         .layoutWeight(1)
-        .padding({ left: 15, right: 15 })
-        .scrollBar(BarState.Off)
-        .align(Alignment.TopStart)
       }
     }
     .width('100%')

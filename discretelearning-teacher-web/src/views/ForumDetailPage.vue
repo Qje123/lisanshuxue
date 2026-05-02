@@ -21,6 +21,10 @@
       <el-col :span="9">
         <el-card shadow="never" class="detail-card">
           <template #header>帖子信息</template>
+          <div class="detail-item">
+            <span>帖子类型：</span>
+            <el-tag size="small" effect="plain">{{ getPostTypeLabel(detail.postType) }}</el-tag>
+          </div>
           <div class="detail-item"><span>发帖人：</span>{{ detail.userName || '-' }}</div>
           <div class="detail-item"><span>发布时间：</span>{{ formatDateTime(detail.createTime) }}</div>
           <div class="detail-item"><span>最后更新：</span>{{ formatDateTime(detail.updateTime) }}</div>
@@ -61,7 +65,7 @@
                 {{ formatDateTime(row.createTime) }}
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="120" fixed="right">
+            <el-table-column label="操作" width="140" fixed="right">
               <template #default="{ row }">
                 <el-popconfirm title="确认删除该回复吗？" @confirm="handleDeleteReply(row.replyId)">
                   <template #reference>
@@ -97,12 +101,13 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import request from '../utils/request'
 import type { ApiResponse } from '../types/auth'
-import type { ForumPostDetailItem, ForumReplyItem } from '../types/forum'
+import { FORUM_POST_TYPE_LABELS, type ForumPostDetailItem, type ForumPostType, type ForumReplyItem } from '../types/forum'
 import { formatDateTime } from '../utils/format'
 
 interface RawForumPostDetailItem {
   postId: string | number
   title?: string | null
+  postType?: ForumPostType | null
   content?: string | null
   userId?: string | number
   userName?: string | null
@@ -142,6 +147,7 @@ const pagedReplyList = computed(() => {
 const detail = reactive<ForumPostDetailItem>({
   postId: '',
   title: '',
+  postType: 'STUDY',
   content: '',
   userId: '',
   userName: '',
@@ -158,12 +164,17 @@ function normalizeDateTimeForForm(value?: string | null): string {
 function fillDetail(item: RawForumPostDetailItem): void {
   detail.postId = String(item.postId)
   detail.title = item.title ?? ''
+  detail.postType = item.postType ?? 'STUDY'
   detail.content = item.content ?? ''
   detail.userId = item.userId == null ? '' : String(item.userId)
   detail.userName = item.userName ?? '未知用户'
   detail.createTime = normalizeDateTimeForForm(item.createTime)
   detail.updateTime = normalizeDateTimeForForm(item.updateTime)
   detail.replyCount = Number(item.replyCount ?? 0)
+}
+
+function getPostTypeLabel(postType: ForumPostType): string {
+  return FORUM_POST_TYPE_LABELS[postType] ?? '学习交流'
 }
 
 function normalizeReply(item: RawForumReplyItem): ForumReplyItem {

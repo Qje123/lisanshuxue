@@ -48,8 +48,9 @@ struct StudentHomePage {
   @State username: string = '';
   @State realName: string = '';
   @State phone: string = '';
+  @State email: string = '';
   @State role: string = 'STUDENT';
-  @State className: string = '离散数学一班';
+  @State className: string = '';
   @State currentTab: number = 0;
   @State isMessageLoading: boolean = false;
   @State sessionList: MessageSessionItem[] = [];
@@ -62,6 +63,7 @@ struct StudentHomePage {
   @State reminderItems: ReminderPreviewItem[] = [];
   @State newAssignmentCount: number = 0;
   @State newExamCount: number = 0;
+  @State totalUnreadCount: number = 0;
 
   private readonly welcomeBanners: WelcomeBannerItem[] = [
     {
@@ -164,6 +166,9 @@ struct StudentHomePage {
     if (user && user.phone) {
       this.phone = user.phone;
     }
+    if (user && user.email) {
+      this.email = user.email;
+    }
     if (user && user.role) {
       this.role = user.role;
     }
@@ -177,6 +182,7 @@ struct StudentHomePage {
         this.username = res.data.username;
         this.realName = res.data.realName ? res.data.realName : '';
         this.phone = res.data.phone ? res.data.phone : '';
+        this.email = res.data.email ? res.data.email : '';
         this.role = res.data.role ? res.data.role : 'STUDENT';
         const cacheUser: UserInfo = {
           userId: res.data.userId,
@@ -184,7 +190,8 @@ struct StudentHomePage {
           username: res.data.username,
           realName: res.data.realName,
           role: res.data.role,
-          phone: res.data.phone
+          phone: res.data.phone,
+          email: res.data.email
         };
         await AuthUtil.saveUserInfo(cacheUser);
       }
@@ -223,8 +230,11 @@ struct StudentHomePage {
         this.className = assignmentList[0].className!;
       } else if (paperList.length > 0 && paperList[0].className && paperList[0].className!.length > 0) {
         this.className = paperList[0].className!;
+      } else {
+        this.className = '';
       }
     } catch (err) {
+      this.className = '';
       console.error('Failed to load learning overview:', JSON.stringify(err));
     }
   }
@@ -379,12 +389,22 @@ struct StudentHomePage {
       const inbox: MessageListItem[] = inboxRes.code === 200 && inboxRes.data ? inboxRes.data : [];
       const outbox: MessageListItem[] = outboxRes.code === 200 && outboxRes.data ? outboxRes.data : [];
       this.sessionList = this.buildSessions(contacts, inbox, outbox);
+      this.updateTotalUnreadCount();
     } catch (err) {
       console.error('Failed to load message sessions:', JSON.stringify(err));
       this.sessionList = [];
+      this.totalUnreadCount = 0;
     } finally {
       this.isMessageLoading = false;
     }
+  }
+
+  updateTotalUnreadCount(): void {
+    let count = 0;
+    for (let i = 0; i < this.sessionList.length; i++) {
+      count += this.sessionList[i].unreadCount;
+    }
+    this.totalUnreadCount = count;
   }
 
   buildSessions(contacts: MessageContactItem[], inbox: MessageListItem[], outbox: MessageListItem[]): MessageSessionItem[] {
@@ -623,6 +643,7 @@ struct StudentHomePage {
         realName: this.getDisplayName(),
         username: this.getStudentNoText(),
         phone: this.getPhoneText(),
+        email: this.email,
         className: this.className,
         role: this.getRoleText(this.role)
       }
@@ -835,7 +856,7 @@ struct StudentHomePage {
           }, (item: WelcomeBannerItem) => item.id)
         }
         .width('100%')
-        .height(170)
+        .height(200)
         .autoPlay(true)
         .interval(3200)
         .indicator(true)
@@ -1065,16 +1086,7 @@ struct StudentHomePage {
                 .fontColor('rgba(255,255,255,0.88)')
                 .layoutWeight(1)
 
-              Button('查看资料')
-                .height(34)
-                .padding({ left: 16, right: 16 })
-                .backgroundColor('rgba(255,255,255,0.18)')
-                .fontColor(Color.White)
-                .fontSize(13)
-                .borderRadius(17)
-                .onClick(() => {
-                  this.openProfileDetail();
-                })
+              
             }
             .width('100%')
             .alignItems(VerticalAlign.Center)
@@ -1172,62 +1184,68 @@ struct StudentHomePage {
   @Builder WelcomeBanner(item: WelcomeBannerItem) {
     Column() {
       Text(item.title)
-        .fontSize(23)
+        .fontSize(22)
         .fontWeight(FontWeight.Bold)
         .fontColor(Color.White)
         .width('100%')
-        .margin({ bottom: 10 })
+        .margin({ bottom: 8 })
 
       Text(item.subtitle)
         .fontSize(14)
-        .fontColor('rgba(255,255,255,0.88)')
+        .fontColor('rgba(255,255,255,0.85)')
         .width('100%')
-        .lineHeight(22)
-        .margin({ bottom: 18 })
+        .lineHeight(20)
+        .margin({ bottom: 16 })
 
       Text(item.note)
         .fontSize(12)
-        .fontColor('rgba(255,255,255,0.80)')
-        .padding({ left: 12, right: 12, top: 8, bottom: 8 })
-        .backgroundColor('rgba(255,255,255,0.14)')
-        .borderRadius(16)
+        .fontColor('rgba(255,255,255,0.9)')
+        .padding({ left: 14, right: 14, top: 6, bottom: 6 })
+        .backgroundColor('rgba(255,255,255,0.2)')
+        .borderRadius(12)
     }
     .width('100%')
     .height('100%')
-    .padding(20)
+    .padding(24)
     .linearGradient({
-      direction: GradientDirection.Right,
+      direction: GradientDirection.RightBottom,
       colors: [[item.startColor, 0.0], [item.endColor, 1.0]]
     })
-    .borderRadius(20)
+    .borderRadius(24)
     .margin({ left: 16, right: 16 })
     .alignItems(HorizontalAlign.Start)
+    .justifyContent(FlexAlign.Center)
   }
 
   @Builder FunctionCard(item: HomeModuleItem) {
     Column() {
-      Image(item.icon)
-        .width('100%')
-        .height(116)
-        .objectFit(ImageFit.Contain)
-        .margin({ bottom: 8 })
+      Row() {
+        Image(item.icon)
+          .width(52)
+          .height(52)
+          .objectFit(ImageFit.Contain)
+      }
+      .width(78)
+      .height(78)
+      .backgroundColor(item.bgColor)
+      .borderRadius(39)
+      .justifyContent(FlexAlign.Center)
+      .margin({ bottom: 16 })
 
       Text(item.title)
-        .fontSize(14)
+        .fontSize(16)
         .fontWeight(FontWeight.Medium)
         .fontColor('#1F2430')
         .textAlign(TextAlign.Center)
         .maxLines(1)
         .width('100%')
-        .padding({ left: 10, right: 10 })
     }
     .width('100%')
-    .height(168)
+    .height(140)
     .backgroundColor(Color.White)
-    .borderRadius(20)
+    .borderRadius(24)
     .justifyContent(FlexAlign.Center)
-    .padding({ top: 10, bottom: 12 })
-    .shadow({ radius: 14, color: 'rgba(31,36,48,0.05)', offsetX: 0, offsetY: 4 })
+    .shadow({ radius: 16, color: 'rgba(31,36,48,0.03)', offsetX: 0, offsetY: 4 })
     .onClick(() => {
       this.openModule(item.route);
     })
@@ -1291,26 +1309,36 @@ struct StudentHomePage {
 
   @Builder BottomTabItem(title: string, icon: Resource, index: number) {
     Column() {
-      Image(icon)
-        .width(30)
-        .height(30)
-        .objectFit(ImageFit.Contain)
-        .opacity(this.currentTab === index ? 1 : 0.72)
-        .margin({ bottom: 5 })
+      if (index === 1 && this.totalUnreadCount > 0) {
+        Badge({
+          count: this.totalUnreadCount,
+          maxCount: 99,
+          style: { color: 0xFFFFFF, fontSize: 10, badgeSize: 16, badgeColor: '#F4511E' }
+        }) {
+          Image(icon)
+            .width(26)
+            .height(26)
+            .objectFit(ImageFit.Contain)
+            .fillColor(this.currentTab === index ? '#1677FF' : '#B0B8C8')
+        }
+        .margin({ bottom: 4 })
+      } else {
+        Image(icon)
+          .width(26)
+          .height(26)
+          .objectFit(ImageFit.Contain)
+          .margin({ bottom: 4 })
+          .fillColor(this.currentTab === index ? '#1677FF' : '#B0B8C8')
+      }
 
       Text(title)
-        .fontSize(11)
-        .fontColor(this.currentTab === index ? '#1F2430' : '#8D96A8')
+        .fontSize(12)
+        .fontColor(this.currentTab === index ? '#1677FF' : '#B0B8C8')
         .fontWeight(this.currentTab === index ? FontWeight.Medium : FontWeight.Regular)
     }
     .width('100%')
     .height(60)
-    .borderRadius(18)
-    .backgroundColor(Color.White)
-    .border({
-      width: this.currentTab === index ? 1 : 0,
-      color: '#1F2430'
-    })
+    .backgroundColor(Color.Transparent)
     .justifyContent(FlexAlign.Center)
     .alignItems(HorizontalAlign.Center)
     .onClick(async () => {

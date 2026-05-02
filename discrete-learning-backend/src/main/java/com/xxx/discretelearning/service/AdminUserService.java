@@ -14,6 +14,4 @@ public interface AdminUserService {
     PageResult<AdminUserVO> list(String role, String keyword, Long page, Long size);
 
     AdminUserVO getById(Long id);
-
-    void disable(Long id);
 }
