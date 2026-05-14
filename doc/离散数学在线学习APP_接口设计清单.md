@@ -78,6 +78,22 @@
 | GET | `/api/student/exams/records` | 我的考试记录 |
 | GET | `/api/student/exams/records/{recordId}` | 我的答题详情 |
 
+## 3.4 视频学习进度
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/student/videos/{resourceId}/progress` | 获取某个视频的观看进度 |
+| GET | `/api/student/videos/recent-progress` | 获取最近观看的视频与进度（续播） |
+| POST | `/api/student/videos/{resourceId}/progress` | 上报或更新视频观看进度 |
+
+上报进度字段：
+
+- `chapterId`
+- `currentSeconds`
+- `durationSeconds`
+
+系统根据 `currentSeconds` 和 `durationSeconds` 计算进度百分比，当进度超过 90% 时自动标记视频为已完成。
+
 # 四、教师端接口
 
 ## 4.1 班级管理
