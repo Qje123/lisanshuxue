@@ -52,6 +52,11 @@
             <el-option label="填空题" value="BLANK" />
             <el-option label="主观题" value="SUBJECTIVE" />
           </el-select>
+          <el-select v-model="filters.difficulty" clearable placeholder="按难度筛选" class="toolbar-select">
+            <el-option label="简单" value="EASY" />
+            <el-option label="中等" value="MEDIUM" />
+            <el-option label="困难" value="HARD" />
+          </el-select>
           <el-input
             v-model="filters.keyword"
             placeholder="按题干关键字搜索"
@@ -263,6 +268,7 @@ const size = ref(10)
 const filters = reactive({
   chapterId: '',
   questionType: '',
+  difficulty: '',
   keyword: '',
 })
 
@@ -525,6 +531,7 @@ async function loadAvailableQuestions(): Promise<void> {
       params: {
         chapterId: filters.chapterId || undefined,
         questionType: filters.questionType || undefined,
+        difficulty: filters.difficulty || undefined,
         keyword: filters.keyword.trim() || undefined,
       },
     })
