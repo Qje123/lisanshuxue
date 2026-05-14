@@ -23,5 +23,7 @@ public interface AuthService {
 
     UserMeVO updateProfile(Long userId, UpdateProfileRequest request);
 
+    UserMeVO updateAvatar(Long userId, String avatarUrl);
+
     void changePassword(Long userId, ChangePasswordRequest request);
 }

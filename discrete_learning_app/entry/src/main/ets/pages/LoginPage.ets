@@ -65,7 +65,9 @@ struct LoginPage {
           userId: userIdValue,
           username: typeof resData['username'] === 'string' ? (resData['username'] as string) : this.loginUsername,
           realName: typeof resData['realName'] === 'string' ? (resData['realName'] as string) : undefined,
-          role: typeof resData['role'] === 'string' ? (resData['role'] as string) : undefined
+          nickname: typeof resData['nickname'] === 'string' ? (resData['nickname'] as string) : undefined,
+          role: typeof resData['role'] === 'string' ? (resData['role'] as string) : undefined,
+          avatarUrl: typeof resData['avatarUrl'] === 'string' ? (resData['avatarUrl'] as string) : undefined
         };
         const role = user.role ? user.role.toUpperCase() : '';
 

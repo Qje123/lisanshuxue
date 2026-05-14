@@ -56,6 +56,8 @@
 | GET | `/api/student/chapters` | 章节列表 |
 | GET | `/api/student/chapters/{id}` | 章节详情 |
 
+返回章节数据时包含 `resources` 字段，用于保存当前章节下的多个视频资源。学生端播放页根据该列表横向展示视频卡片，并支持点击切换播放。
+
 ## 3.2 作业中心
 
 | 方法 | 路径 | 说明 |
@@ -100,6 +102,9 @@
 | POST | `/api/teacher/chapters` | 创建章节 |
 | PUT | `/api/teacher/chapters/{id}` | 修改章节 |
 | DELETE | `/api/teacher/chapters/{id}` | 删除章节 |
+| POST | `/api/teacher/chapters/upload-video` | 上传章节视频到阿里云 OSS |
+
+创建和修改章节时可提交 `resources` 列表，每个资源包含 `resourceType`、`title`、`resourceUrl`、`resourceDesc` 和 `sortNo`。教师上传视频后，后端返回 OSS 访问地址，前端将其作为 `resourceUrl` 保存到章节资源列表中。
 
 ## 4.3 作业管理
 

@@ -4,8 +4,10 @@ export interface UserInfo {
   username?: string;
   role?: string;
   realName?: string;
+  nickname?: string;
   phone?: string;
   email?: string;
+  avatarUrl?: string;
 }
 
 export interface HttpResponse {
@@ -108,15 +110,27 @@ export interface ClassMemberItem {
   joinTime?: string;
 }
 
+export interface ChapterResourceItem {
+  id?: string;
+  chapterId?: string;
+  resourceType?: string;
+  title?: string;
+  resourceUrl?: string;
+  resourceDesc?: string;
+  sortNo?: number;
+  currentSeconds?: number;
+  durationSeconds?: number;
+  progressPercent?: number;
+  progressStatus?: string;
+}
+
 export interface ChapterItem {
   id: string;
   title: string;
   content: string;
   sortNo: number;
   teacherId: string;
-  videoTitle?: string;
-  videoUrl?: string;
-  videoDesc?: string;
+  resources?: ChapterResourceItem[];
   createTime?: string;
   updateTime?: string;
 }
@@ -125,9 +139,38 @@ export interface ChapterPayload {
   title: string;
   content: string;
   sortNo: number;
+  resources?: ChapterResourceItem[];
+}
+
+export interface VideoProgressItem {
+  resourceId: string;
+  chapterId: string;
+  currentSeconds?: number;
+  durationSeconds?: number;
+  progressPercent?: number;
+  status?: string;
+  lastWatchTime?: string;
+  finishTime?: string;
+}
+
+export interface VideoProgressPayload {
+  chapterId: string;
+  currentSeconds: number;
+  durationSeconds: number;
+}
+
+export interface RecentVideoProgressItem {
+  resourceId?: string;
+  chapterId?: string;
+  chapterTitle?: string;
   videoTitle?: string;
-  videoUrl?: string;
-  videoDesc?: string;
+  resourceUrl?: string;
+  resourceDesc?: string;
+  currentSeconds?: number;
+  durationSeconds?: number;
+  progressPercent?: number;
+  status?: string;
+  lastWatchTime?: string;
 }
 
 export interface TeacherClassOptionItem {
@@ -357,6 +400,7 @@ export interface StudentPaperDetailItem {
 export interface StudentExamAnswerPayloadItem {
   questionId: string;
   studentAnswer: string;
+  imageUrls?: string[];
 }
 
 export interface StudentExamSubmitPayload {
@@ -369,6 +413,7 @@ export interface StudentExamSubmitResultItem {
   paperId: string;
   totalScore?: string;
   submitTime?: string;
+  status?: string;
 }
 
 export interface StudentExamRecordItem {
@@ -378,6 +423,7 @@ export interface StudentExamRecordItem {
   durationMinutes?: number;
   totalScore?: string;
   submitTime?: string;
+  status?: string;
 }
 
 export interface StudentExamAnswerDetailItem {
@@ -392,7 +438,12 @@ export interface StudentExamAnswerDetailItem {
   correctAnswer: string;
   isCorrect: number;
   score?: string;
+  questionScore?: string;
   analysis?: string;
+  imageUrls?: string[];
+  comment?: string;
+  gradedBy?: string;
+  gradedTime?: string;
 }
 
 export interface AssignmentImageUploadItem {
@@ -407,6 +458,7 @@ export interface StudentExamRecordDetailItem {
   paperTotalScore?: string;
   totalScore?: string;
   submitTime?: string;
+  status?: string;
   answers: StudentExamAnswerDetailItem[];
 }
 
@@ -495,6 +547,7 @@ export interface ForumPostItem {
   postType: string;
   contentSummary?: string;
   userName?: string;
+  userAvatarUrl?: string;
   createTime?: string;
   replyCount: number;
 }
@@ -506,6 +559,7 @@ export interface ForumPostDetailItem {
   content: string;
   userId: string;
   userName?: string;
+  userAvatarUrl?: string;
   createTime?: string;
   updateTime?: string;
   replyCount: number;
@@ -516,6 +570,7 @@ export interface ForumReplyItem {
   postId: string;
   userId: string;
   userName?: string;
+  userAvatarUrl?: string;
   content: string;
   createTime?: string;
 }
@@ -535,14 +590,17 @@ export interface MessageContactItem {
   username?: string;
   realName?: string;
   role?: string;
+  avatarUrl?: string;
 }
 
 export interface MessageListItem {
   id: string;
   senderId: string;
   senderRealName?: string;
+  senderAvatarUrl?: string;
   receiverId: string;
   receiverRealName?: string;
+  receiverAvatarUrl?: string;
   title: string;
   contentSummary?: string;
   sendTime?: string;
@@ -553,9 +611,11 @@ export interface MessageDetailItem {
   id: string;
   senderId: string;
   senderRealName?: string;
+  senderAvatarUrl?: string;
   senderRole?: string;
   receiverId: string;
   receiverRealName?: string;
+  receiverAvatarUrl?: string;
   receiverRole?: string;
   title: string;
   content: string;
@@ -573,6 +633,7 @@ export interface MessageSessionItem {
   counterpartId: string;
   counterpartName?: string;
   counterpartRole?: string;
+  counterpartAvatarUrl?: string;
   lastMessage?: string;
   lastTime?: string;
   unreadCount: number;
@@ -583,8 +644,10 @@ export interface MessageChatItem {
   id: string;
   senderId: string;
   senderRealName?: string;
+  senderAvatarUrl?: string;
   receiverId: string;
   receiverRealName?: string;
+  receiverAvatarUrl?: string;
   content: string;
   sendTime?: string;
 }
@@ -593,13 +656,16 @@ export interface UserMeItem {
   userId: string;
   username: string;
   realName?: string;
+  nickname?: string;
   role?: string;
   phone?: string;
   email?: string;
+  avatarUrl?: string;
 }
 
 export interface UpdateProfilePayload {
   realName: string;
+  nickname?: string;
   phone?: string;
   email?: string;
 }

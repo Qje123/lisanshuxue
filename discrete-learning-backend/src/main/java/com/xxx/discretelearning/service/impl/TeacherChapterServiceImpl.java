@@ -4,14 +4,18 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.xxx.discretelearning.common.Constants;
 import com.xxx.discretelearning.common.exception.BusinessException;
 import com.xxx.discretelearning.dto.TeacherChapterCreateRequest;
+import com.xxx.discretelearning.dto.TeacherChapterResourceRequest;
 import com.xxx.discretelearning.dto.TeacherChapterUpdateRequest;
 import com.xxx.discretelearning.entity.Assignment;
 import com.xxx.discretelearning.entity.Chapter;
+import com.xxx.discretelearning.entity.ChapterResource;
 import com.xxx.discretelearning.entity.Question;
 import com.xxx.discretelearning.mapper.AssignmentMapper;
 import com.xxx.discretelearning.mapper.ChapterMapper;
+import com.xxx.discretelearning.mapper.ChapterResourceMapper;
 import com.xxx.discretelearning.mapper.QuestionMapper;
 import com.xxx.discretelearning.service.TeacherChapterService;
+import com.xxx.discretelearning.vo.ChapterResourceVO;
 import com.xxx.discretelearning.vo.ChapterVO;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,19 +23,26 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 public class TeacherChapterServiceImpl implements TeacherChapterService {
 
     private final ChapterMapper chapterMapper;
+    private final ChapterResourceMapper chapterResourceMapper;
     private final AssignmentMapper assignmentMapper;
     private final QuestionMapper questionMapper;
 
     public TeacherChapterServiceImpl(ChapterMapper chapterMapper,
+                                     ChapterResourceMapper chapterResourceMapper,
                                      AssignmentMapper assignmentMapper,
                                      QuestionMapper questionMapper) {
         this.chapterMapper = chapterMapper;
+        this.chapterResourceMapper = chapterResourceMapper;
         this.assignmentMapper = assignmentMapper;
         this.questionMapper = questionMapper;
     }
@@ -44,11 +55,12 @@ public class TeacherChapterServiceImpl implements TeacherChapterService {
         chapter.setContent(request.getContent());
         chapter.setSortNo(request.getSortNo());
         chapter.setTeacherId(teacherId);
-        applyVideoFields(chapter, request.getVideoTitle(), request.getVideoUrl(), request.getVideoDesc());
+        List<TeacherChapterResourceRequest> resources = normalizeResourceRequests(request.getResources());
         chapter.setCreateTime(LocalDateTime.now());
         chapter.setUpdateTime(LocalDateTime.now());
         chapterMapper.insert(chapter);
-        return toVO(chapter);
+        saveResources(chapter.getId(), resources);
+        return toVO(chapter, loadResourceVOs(chapter.getId()));
     }
 
     @Override
@@ -58,9 +70,12 @@ public class TeacherChapterServiceImpl implements TeacherChapterService {
         chapter.setTitle(request.getTitle());
         chapter.setContent(request.getContent());
         chapter.setSortNo(request.getSortNo());
-        applyVideoFields(chapter, request.getVideoTitle(), request.getVideoUrl(), request.getVideoDesc());
-        chapter.setUpdateTime(LocalDateTime.now());
+        List<TeacherChapterResourceRequest> resources = normalizeResourceRequests(request.getResources());
+        LocalDateTime now = LocalDateTime.now();
+        chapter.setUpdateTime(now);
         chapterMapper.updateById(chapter);
+        deleteResources(chapterId);
+        saveResources(chapterId, resources);
     }
 
     @Override
@@ -68,6 +83,7 @@ public class TeacherChapterServiceImpl implements TeacherChapterService {
     public void delete(Long teacherId, Long chapterId) {
         requireOwnedChapter(teacherId, chapterId);
         validateChapterCanDelete(chapterId);
+        deleteResources(chapterId);
         chapterMapper.deleteById(chapterId);
     }
 
@@ -80,12 +96,17 @@ public class TeacherChapterServiceImpl implements TeacherChapterService {
         if (StringUtils.hasText(keyword)) {
             wrapper.like(Chapter::getTitle, keyword);
         }
-        return chapterMapper.selectList(wrapper).stream().map(this::toVO).toList();
+        List<Chapter> chapters = chapterMapper.selectList(wrapper);
+        Map<Long, List<ChapterResourceVO>> resourceMap = loadResourceMap(chapters);
+        return chapters.stream()
+                .map(chapter -> toVO(chapter, resourceMap.getOrDefault(chapter.getId(), List.of())))
+                .toList();
     }
 
     @Override
     public ChapterVO getById(Long teacherId, Long chapterId) {
-        return toVO(requireOwnedChapter(teacherId, chapterId));
+        Chapter chapter = requireOwnedChapter(teacherId, chapterId);
+        return toVO(chapter, loadResourceVOs(chapterId));
     }
 
     private Chapter requireOwnedChapter(Long teacherId, Long chapterId) {
@@ -110,46 +131,113 @@ public class TeacherChapterServiceImpl implements TeacherChapterService {
         }
     }
 
-    private ChapterVO toVO(Chapter chapter) {
+    private ChapterVO toVO(Chapter chapter, List<ChapterResourceVO> resources) {
         return new ChapterVO(
                 chapter.getId(),
                 chapter.getTitle(),
                 chapter.getContent(),
                 chapter.getSortNo(),
                 chapter.getTeacherId(),
-                chapter.getVideoTitle(),
-                chapter.getVideoUrl(),
-                chapter.getVideoDesc(),
+                resources,
                 chapter.getCreateTime(),
                 chapter.getUpdateTime()
         );
     }
 
-    private void applyVideoFields(Chapter chapter, String videoTitle, String videoUrl, String videoDesc) {
-        String normalizedVideoTitle = normalizeText(videoTitle);
-        String normalizedVideoUrl = normalizeText(videoUrl);
-        String normalizedVideoDesc = normalizeText(videoDesc);
-        validateVideoFields(normalizedVideoTitle, normalizedVideoUrl, normalizedVideoDesc);
-        chapter.setVideoTitle(normalizedVideoTitle);
-        chapter.setVideoUrl(normalizedVideoUrl);
-        chapter.setVideoDesc(normalizedVideoDesc);
+    private List<TeacherChapterResourceRequest> normalizeResourceRequests(List<TeacherChapterResourceRequest> resources) {
+        List<TeacherChapterResourceRequest> candidates = resources == null ? List.of() : resources;
+        List<TeacherChapterResourceRequest> normalizedResources = new ArrayList<>();
+        for (int i = 0; i < candidates.size(); i++) {
+            TeacherChapterResourceRequest resource = candidates.get(i);
+            if (resource == null || !StringUtils.hasText(resource.getResourceUrl())) {
+                continue;
+            }
+            TeacherChapterResourceRequest normalized = new TeacherChapterResourceRequest();
+            normalized.setResourceType(normalizeResourceType(resource.getResourceType()));
+            normalized.setTitle(normalizeText(resource.getTitle()));
+            normalized.setResourceUrl(normalizeText(resource.getResourceUrl()));
+            normalized.setResourceDesc(normalizeText(resource.getResourceDesc()));
+            normalized.setSortNo(resource.getSortNo() == null || resource.getSortNo() < 1 ? i + 1 : resource.getSortNo());
+            validateResourceFields(normalized);
+            normalizedResources.add(normalized);
+        }
+        return normalizedResources;
     }
 
-    private void validateVideoFields(String videoTitle, String videoUrl, String videoDesc) {
-        if (!StringUtils.hasText(videoUrl)) {
-            return;
-        }
+    private void validateResourceFields(TeacherChapterResourceRequest resource) {
         try {
-            UriComponentsBuilder.fromHttpUrl(videoUrl).build();
+            UriComponentsBuilder.fromHttpUrl(resource.getResourceUrl()).build();
         } catch (IllegalArgumentException ex) {
-            throw new BusinessException(Constants.BAD_REQUEST_CODE, "视频链接格式不正确，仅支持http或https链接");
+            throw new BusinessException(Constants.BAD_REQUEST_CODE, "资源链接格式不正确，仅支持http或https链接");
         }
-        if (!StringUtils.hasText(videoTitle)) {
-            throw new BusinessException(Constants.BAD_REQUEST_CODE, "填写视频链接时必须同时填写视频标题");
+        if (!StringUtils.hasText(resource.getTitle())) {
+            throw new BusinessException(Constants.BAD_REQUEST_CODE, "上传视频后必须填写视频标题");
         }
-        if (StringUtils.hasText(videoDesc) && !StringUtils.hasText(videoTitle)) {
-            throw new BusinessException(Constants.BAD_REQUEST_CODE, "填写视频说明时必须同时填写视频标题");
+    }
+
+    private void saveResources(Long chapterId, List<TeacherChapterResourceRequest> resources) {
+        LocalDateTime now = LocalDateTime.now();
+        for (int i = 0; i < resources.size(); i++) {
+            TeacherChapterResourceRequest request = resources.get(i);
+            ChapterResource resource = new ChapterResource();
+            resource.setChapterId(chapterId);
+            resource.setResourceType(request.getResourceType());
+            resource.setTitle(request.getTitle());
+            resource.setResourceUrl(request.getResourceUrl());
+            resource.setResourceDesc(request.getResourceDesc());
+            resource.setSortNo(request.getSortNo() == null ? i + 1 : request.getSortNo());
+            resource.setCreateTime(now);
+            resource.setUpdateTime(now);
+            chapterResourceMapper.insert(resource);
         }
+    }
+
+    private void deleteResources(Long chapterId) {
+        chapterResourceMapper.delete(new LambdaQueryWrapper<ChapterResource>().eq(ChapterResource::getChapterId, chapterId));
+    }
+
+    private Map<Long, List<ChapterResourceVO>> loadResourceMap(List<Chapter> chapters) {
+        if (chapters.isEmpty()) {
+            return Map.of();
+        }
+        Set<Long> chapterIds = chapters.stream().map(Chapter::getId).collect(Collectors.toSet());
+        return chapterResourceMapper.selectList(new LambdaQueryWrapper<ChapterResource>()
+                        .in(ChapterResource::getChapterId, chapterIds)
+                        .orderByAsc(ChapterResource::getSortNo)
+                        .orderByAsc(ChapterResource::getCreateTime))
+                .stream()
+                .map(this::toResourceVO)
+                .collect(Collectors.groupingBy(ChapterResourceVO::getChapterId));
+    }
+
+    private List<ChapterResourceVO> loadResourceVOs(Long chapterId) {
+        return chapterResourceMapper.selectList(new LambdaQueryWrapper<ChapterResource>()
+                        .eq(ChapterResource::getChapterId, chapterId)
+                        .orderByAsc(ChapterResource::getSortNo)
+                        .orderByAsc(ChapterResource::getCreateTime))
+                .stream()
+                .map(this::toResourceVO)
+                .toList();
+    }
+
+    private ChapterResourceVO toResourceVO(ChapterResource resource) {
+        return new ChapterResourceVO(
+                resource.getId(),
+                resource.getChapterId(),
+                resource.getResourceType(),
+                resource.getTitle(),
+                resource.getResourceUrl(),
+                resource.getResourceDesc(),
+                resource.getSortNo(),
+                0,
+                0,
+                0,
+                "NOT_STARTED"
+        );
+    }
+
+    private String normalizeResourceType(String value) {
+        return StringUtils.hasText(value) ? value.trim().toUpperCase() : "VIDEO";
     }
 
     private String normalizeText(String value) {

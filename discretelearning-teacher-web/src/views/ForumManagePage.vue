@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="page-card">
     <div class="page-header">
       <div></div>
@@ -29,7 +29,14 @@
             <el-tag size="small" effect="plain">{{ getPostTypeLabel(row.postType) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="userName" label="发帖人" width="140" />
+        <el-table-column label="发帖人" width="180">
+          <template #default="{ row }">
+            <div class="user-cell">
+              <el-avatar :size="28" :src="row.userAvatarUrl">{{ getAvatarFallback(row.userName) }}</el-avatar>
+              <span>{{ row.userName || '-' }}</span>
+            </div>
+          </template>
+        </el-table-column>
         <el-table-column prop="replyCount" label="回复数" width="90" align="center" />
         <el-table-column label="发布时间" min-width="180">
           <template #default="{ row }">
@@ -86,6 +93,7 @@ interface RawForumPostListItem {
   postType?: ForumPostType | null
   contentSummary?: string | null
   userName?: string | null
+  userAvatarUrl?: string | null
   createTime?: string | null
   replyCount?: number | null
 }
@@ -126,6 +134,7 @@ function normalizePost(item: RawForumPostListItem): ForumPostListItem {
     postType: item.postType ?? 'STUDY',
     contentSummary: item.contentSummary ?? '',
     userName: item.userName ?? '未知用户',
+    userAvatarUrl: item.userAvatarUrl ?? '',
     createTime: normalizeDateTimeForForm(item.createTime),
     replyCount: Number(item.replyCount ?? 0),
   }
@@ -153,6 +162,11 @@ async function loadPosts(): Promise<void> {
 
 function getPostTypeLabel(postType: ForumPostType): string {
   return FORUM_POST_TYPE_LABELS[postType] ?? '学习交流'
+}
+
+function getAvatarFallback(name?: string): string {
+  const displayName = name?.trim()
+  return displayName ? displayName.slice(0, 1).toUpperCase() : '?'
 }
 
 function handleFilterChange(): void {
@@ -239,4 +253,12 @@ onMounted(() => {
   justify-content: flex-end;
   margin-top: 20px;
 }
+
+.user-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 </style>
+
+

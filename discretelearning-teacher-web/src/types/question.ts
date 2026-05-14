@@ -1,8 +1,12 @@
+export type QuestionType = 'SINGLE' | 'JUDGE' | 'BLANK' | 'SUBJECTIVE'
+export type QuestionDifficulty = 'EASY' | 'MEDIUM' | 'HARD'
+
 export interface TeacherQuestionItem {
   id: string
   chapterId: string
   teacherId: string
-  questionType: 'SINGLE' | 'JUDGE'
+  questionType: QuestionType
+  difficulty: QuestionDifficulty
   stem: string
   optionA: string
   optionB: string
@@ -17,7 +21,8 @@ export interface TeacherQuestionItem {
 
 export interface TeacherQuestionPayload {
   chapterId: string
-  questionType: 'SINGLE' | 'JUDGE'
+  questionType: QuestionType
+  difficulty: QuestionDifficulty
   stem: string
   optionA: string
   optionB: string
@@ -25,7 +30,7 @@ export interface TeacherQuestionPayload {
   optionD: string
   correctAnswer: string
   analysis: string
-  score: number
+  score?: number
 }
 
 export interface TeacherQuestionImportResult {

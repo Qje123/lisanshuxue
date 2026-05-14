@@ -18,7 +18,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.util.List;
 
@@ -59,10 +58,7 @@ public class StudentAssignmentController {
     public Result<AssignmentImageUploadVO> uploadImage(@RequestParam("file") MultipartFile file,
                                                        HttpServletRequest httpServletRequest) {
         requireStudentId(httpServletRequest);
-        String relativeUrl = assignmentImageStorageService.storeStudentAssignmentImage(file);
-        String imageUrl = ServletUriComponentsBuilder.fromCurrentContextPath()
-                .path(relativeUrl)
-                .toUriString();
+        String imageUrl = assignmentImageStorageService.storeStudentAssignmentImage(file);
         return Result.success(new AssignmentImageUploadVO(imageUrl));
     }
 

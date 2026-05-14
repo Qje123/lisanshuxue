@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿﻿﻿﻿import router from '@ohos.router';
+import router from '@ohos.router';
 import promptAction from '@ohos.promptAction';
 import { RequestUtil } from '../../utils/RequestUtil';
 import { ApiResult, StudentExamRecordItem, StudentPaperItem } from '../../models/Types';
@@ -142,6 +142,48 @@ struct StudentExamPage {
     return record;
   }
 
+  getRecordStatusText(record: StudentExamRecordItem | undefined): string {
+    if (!record) {
+      return '';
+    }
+    return record.status === 'GRADED' ? '已完成' : '待批改';
+  }
+
+  getRecordSummaryText(item: StudentPaperItem): string {
+    const record = this.getRecordByPaperId(item.id);
+    if (!record) {
+      return '';
+    }
+    if (record.status === 'GRADED') {
+      return `得分：${this.formatScore(record.totalScore)} / ${this.formatScore(item.totalScore)}　已完成`;
+    }
+    return '';
+  }
+
+  getRecordSummaryColor(item: StudentPaperItem): string {
+    const record = this.getRecordByPaperId(item.id);
+    return record && record.status === 'GRADED' ? '#2E9B57' : '#B7791F';
+  }
+
+  shouldShowRecordSummary(item: StudentPaperItem): boolean {
+    const record = this.getRecordByPaperId(item.id);
+    return record !== undefined && record.status === 'GRADED';
+  }
+
+  getRecordButtonText(item: StudentPaperItem): string {
+    const record = this.getRecordByPaperId(item.id);
+    return record && record.status === 'GRADED' ? '试卷详情' : '待批改';
+  }
+
+  canOpenRecord(item: StudentPaperItem): boolean {
+    const record = this.getRecordByPaperId(item.id);
+    return record !== undefined && record.status === 'GRADED';
+  }
+
+  getRecordButtonBackgroundColor(item: StudentPaperItem): string {
+    return this.canOpenRecord(item) ? '#43A047' : '#D7DCE3';
+  }
+
   matchesFilter(item: StudentPaperItem): boolean {
     if (this.currentFilter === 'UNSUBMITTED') {
       return item.submitted !== true;
@@ -176,6 +218,11 @@ struct StudentExamPage {
   }
 
   openRecord(item: StudentPaperItem): void {
+    const record = this.getRecordByPaperId(item.id);
+    if (!record || record.status !== 'GRADED') {
+      promptAction.showToast({ message: '试卷待批改完成后才能查看详情' });
+      return;
+    }
     const recordId = this.getRecordIdByPaperId(item.id);
     if (recordId.length === 0) {
       promptAction.showToast({ message: '未找到考试成绩记录，请稍后重试' });
@@ -310,24 +357,25 @@ struct StudentExamPage {
                     .fontSize(14)
                     .fontColor('#666666')
                     .width('100%')
-                    .margin({ bottom: item.submitted ? 8 : 14 })
+                    .margin({ bottom: this.shouldShowRecordSummary(item) ? 8 : 14 })
 
-                  if (item.submitted) {
-                    Text(`最近得分：${this.formatScore(this.getRecordByPaperId(item.id)?.totalScore)} / ${this.formatScore(item.totalScore)}`)
+                  if (item.submitted && this.shouldShowRecordSummary(item)) {
+                    Text(this.getRecordSummaryText(item))
                       .fontSize(14)
                       .fontWeight(FontWeight.Medium)
-                      .fontColor('#2E9B57')
+                      .fontColor(this.getRecordSummaryColor(item))
                       .width('100%')
                       .margin({ bottom: 14 })
                   }
 
                   if (item.submitted) {
-                    Button('查看成绩')
+                    Button(this.getRecordButtonText(item))
                       .width('100%')
                       .height(40)
-                      .backgroundColor('#43A047')
+                      .backgroundColor(this.getRecordButtonBackgroundColor(item))
                       .fontColor(Color.White)
                       .borderRadius(12)
+                      .enabled(this.canOpenRecord(item))
                       .onClick(() => {
                         this.openRecord(item);
                       })

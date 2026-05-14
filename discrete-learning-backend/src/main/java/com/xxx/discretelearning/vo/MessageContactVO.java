@@ -11,4 +11,5 @@ public class MessageContactVO {
     private String username;
     private String realName;
     private String role;
+    private String avatarUrl;
 }

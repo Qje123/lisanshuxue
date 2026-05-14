@@ -12,6 +12,9 @@ public class UpdateProfileRequest {
     @Size(max = 50, message = "realName长度不能超过50")
     private String realName;
 
+    @Size(max = 50, message = "nickname长度不能超过50")
+    private String nickname;
+
     @Pattern(regexp = "^$|^1\\d{10}$", message = "phone格式不正确")
     private String phone;
 

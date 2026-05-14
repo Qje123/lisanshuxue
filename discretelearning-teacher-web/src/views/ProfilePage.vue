@@ -16,6 +16,22 @@
             </div>
           </template>
 
+          <div class="avatar-section">
+            <el-avatar :size="84" :src="profile.avatarUrl">
+              {{ avatarFallback }}
+            </el-avatar>
+            <div class="avatar-actions">
+              <div class="avatar-title">个人头像</div>
+              <el-upload
+                accept="image/jpeg,image/png,image/webp"
+                :show-file-list="false"
+                :http-request="handleAvatarUpload"
+              >
+                <el-button :loading="avatarUploading">上传头像</el-button>
+              </el-upload>
+            </div>
+          </div>
+
           <el-form
             ref="profileFormRef"
             :model="profileForm"
@@ -37,6 +53,11 @@
               <el-col :xs="24" :md="12">
                 <el-form-item label="姓名" prop="realName">
                   <el-input v-model="profileForm.realName" maxlength="50" placeholder="请输入姓名" />
+                </el-form-item>
+              </el-col>
+              <el-col :xs="24" :md="12">
+                <el-form-item label="昵称" prop="nickname">
+                  <el-input v-model="profileForm.nickname" maxlength="50" placeholder="用于顶部和交流场景展示" />
                 </el-form-item>
               </el-col>
               <el-col :xs="24" :md="12">
@@ -103,9 +124,9 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import type { FormInstance, FormRules } from 'element-plus'
+import type { FormInstance, FormRules, UploadRequestOptions } from 'element-plus'
 import request from '../utils/request'
 import { useAuthStore } from '../stores/auth'
 import type { ApiResponse, ChangePasswordPayload, UpdateProfilePayload, UserProfile } from '../types/auth'
@@ -116,6 +137,7 @@ interface PasswordFormState extends ChangePasswordPayload {
 
 interface ProfileFormState {
   realName: string
+  nickname: string
   phone: string
   email: string
 }
@@ -123,6 +145,7 @@ interface ProfileFormState {
 const authStore = useAuthStore()
 const profileLoading = ref(false)
 const profileSubmitting = ref(false)
+const avatarUploading = ref(false)
 const submitting = ref(false)
 const profileFormRef = ref<FormInstance>()
 const passwordFormRef = ref<FormInstance>()
@@ -131,13 +154,16 @@ const profile = reactive<UserProfile>({
   userId: '',
   username: '',
   realName: '',
+  nickname: '',
   role: '',
   phone: '',
   email: '',
+  avatarUrl: '',
 })
 
 const profileForm = reactive<ProfileFormState>({
   realName: '',
+  nickname: '',
   phone: '',
   email: '',
 })
@@ -174,6 +200,9 @@ const profileRules: FormRules<ProfileFormState> = {
     { required: true, message: '请输入姓名', trigger: 'blur' },
     { min: 1, max: 50, message: '姓名长度不能超过 50 个字符', trigger: 'blur' },
   ],
+  nickname: [
+    { max: 50, message: '昵称长度不能超过 50 个字符', trigger: 'blur' },
+  ],
   phone: [
     {
       validator: (_rule: object, value: string, callback: (error?: Error) => void): void => {
@@ -202,6 +231,11 @@ const profileRules: FormRules<ProfileFormState> = {
   ],
 }
 
+const avatarFallback = computed(() => {
+  const name = profile.nickname || profile.realName || profile.username || '师'
+  return name.slice(0, 1)
+})
+
 function getRoleLabel(role: string): string {
   if (role === 'TEACHER') {
     return '教师'
@@ -223,13 +257,16 @@ async function loadProfile(): Promise<void> {
       userId: String(response.data.userId ?? ''),
       username: response.data.username ?? '',
       realName: response.data.realName ?? '',
+      nickname: response.data.nickname ?? '',
       role: response.data.role ?? '',
       phone: response.data.phone ?? '',
       email: response.data.email ?? '',
+      avatarUrl: response.data.avatarUrl ?? '',
     }
 
     Object.assign(profile, nextProfile)
     profileForm.realName = nextProfile.realName
+    profileForm.nickname = nextProfile.nickname ?? ''
     profileForm.phone = nextProfile.phone ?? ''
     profileForm.email = nextProfile.email ?? ''
     profileFormRef.value?.clearValidate()
@@ -253,6 +290,7 @@ async function handleSaveProfile(): Promise<void> {
   try {
     const payload: UpdateProfilePayload = {
       realName: profileForm.realName.trim(),
+      nickname: profileForm.nickname.trim(),
       phone: profileForm.phone.trim(),
       email: profileForm.email.trim(),
     }
@@ -266,18 +304,65 @@ async function handleSaveProfile(): Promise<void> {
       userId: String(response.data.userId ?? ''),
       username: response.data.username ?? '',
       realName: response.data.realName ?? '',
+      nickname: response.data.nickname ?? '',
       role: response.data.role ?? '',
       phone: response.data.phone ?? '',
       email: response.data.email ?? '',
+      avatarUrl: response.data.avatarUrl ?? '',
     }
     Object.assign(profile, nextProfile)
     profileForm.realName = nextProfile.realName
+    profileForm.nickname = nextProfile.nickname ?? ''
     profileForm.phone = nextProfile.phone ?? ''
     profileForm.email = nextProfile.email ?? ''
     authStore.updateUser(nextProfile)
     ElMessage.success('个人资料已保存')
   } finally {
     profileSubmitting.value = false
+  }
+}
+
+async function handleAvatarUpload(options: UploadRequestOptions): Promise<void> {
+  const file = options.file
+  if (!file.type.startsWith('image/')) {
+    ElMessage.warning('请选择图片文件')
+    return
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    ElMessage.warning('头像图片不能超过 5MB')
+    return
+  }
+
+  const formData = new FormData()
+  formData.append('file', file)
+  avatarUploading.value = true
+  try {
+    const response = await request.post<FormData, ApiResponse<UserProfile>>('/api/auth/avatar', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+      timeout: 60000,
+    })
+    if (response.code !== 200 || !response.data) {
+      ElMessage.error(response.message || '头像上传失败')
+      return
+    }
+
+    const nextProfile: UserProfile = {
+      userId: String(response.data.userId ?? ''),
+      username: response.data.username ?? '',
+      realName: response.data.realName ?? '',
+      nickname: response.data.nickname ?? '',
+      role: response.data.role ?? '',
+      phone: response.data.phone ?? '',
+      email: response.data.email ?? '',
+      avatarUrl: response.data.avatarUrl ?? '',
+    }
+    Object.assign(profile, nextProfile)
+    authStore.updateUser(nextProfile)
+    ElMessage.success('头像已更新')
+  } finally {
+    avatarUploading.value = false
   }
 }
 
@@ -344,6 +429,24 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 12px;
+}
+
+.avatar-section {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 22px;
+}
+
+.avatar-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.avatar-title {
+  font-size: 14px;
+  color: #606266;
 }
 
 .card-header h3 {

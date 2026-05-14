@@ -1,134 +1,179 @@
 <template>
   <div class="page-card">
-    <div class="page-header">
-      <div class="page-header-main">
-        <div class="title-row">
+    <section class="paper-summary">
+      <div class="summary-top">
+        <div class="summary-title-block">
           <el-button class="back-link" link type="primary" @click="goBack">返回试卷管理</el-button>
-          <div class="title-center">
+          <div class="summary-heading">
             <h2>{{ paperDetail.title || paperTitle }}</h2>
+            <el-tag :type="paperDetail.status === 'DRAFT' ? 'info' : paperDetail.status === 'PUBLISHED' ? 'success' : 'warning'">
+              {{ statusText(paperDetail.status) }}
+            </el-tag>
           </div>
         </div>
-        
-      </div>
-      <div class="page-actions">
         <el-button :icon="Refresh" @click="loadPageData">刷新</el-button>
-        <el-button type="primary" :loading="saving" :disabled="!isDraftPaper" @click="handleSaveQuestions">保存组卷</el-button>
-        <el-button type="success" :loading="syncing" :disabled="!isDraftPaper" @click="handleSyncBatch">同步到同批试卷</el-button>
-        <el-button
-          type="warning"
-          :loading="publishingBatch"
-          :disabled="!isDraftPaper"
-          @click="handleSyncAndPublishBatch"
-        >
-          同步并批量发布
-        </el-button>
       </div>
-    </div>
 
-    <el-row :gutter="16">
-      <el-col :span="7">
-        <el-card shadow="never" class="sticky-card">
-          <template #header>试卷信息</template>
-          <div class="detail-item"><span>班级：</span>{{ paperDetail.className || '-' }}</div>
-          <div class="detail-item"><span>时长：</span>{{ paperDetail.durationMinutes }} 分钟</div>
-          <div class="detail-item"><span>状态：</span>{{ statusText(paperDetail.status) }}</div>
-          <div v-if="!isDraftPaper" class="readonly-tip">当前试卷不是草稿状态，组卷内容仅可查看，不能再修改。</div>
-          <div class="detail-item"><span>开始时间：</span>{{ formatDateTime(paperDetail.startTime) }}</div>
-          <div class="detail-item"><span>截止时间：</span>{{ formatDateTime(paperDetail.endTime) }}</div>
-          <div class="detail-item"><span>已选题数：</span>{{ selectedQuestions.length }}</div>
-          <div class="detail-item"><span>当前总分：</span>{{ totalScore }}</div>
-        </el-card>
+      <div class="summary-grid">
+        <div class="summary-item">
+          <span>班级</span>
+          <strong>{{ paperDetail.className || '-' }}</strong>
+        </div>
+        <div class="summary-item">
+          <span>考试时长</span>
+          <strong>{{ paperDetail.durationMinutes }} 分钟</strong>
+        </div>
+        <div class="summary-item summary-time">
+          <span>考试时间</span>
+          <strong>{{ formatDateTime(paperDetail.startTime) }} ~ {{ formatDateTime(paperDetail.endTime) }}</strong>
+        </div>
+        <div class="summary-item">
+          <span>已选</span>
+          <strong>{{ selectedQuestions.length }} 题</strong>
+        </div>
+        <div class="summary-item">
+          <span>总分</span>
+          <strong>{{ totalScore }}</strong>
+        </div>
+      </div>
+      <div v-if="!isDraftPaper" class="readonly-tip">当前试卷不是草稿状态，组卷内容仅可查看，不能再修改。</div>
+    </section>
 
-        <el-card shadow="never" class="sticky-card">
-          <template #header>已选题目</template>
+    <div class="compose-layout">
+      <el-card shadow="never" class="question-bank-panel">
+        <template #header>题库列表</template>
+        <div class="toolbar">
+          <el-select v-model="filters.chapterId" clearable placeholder="按章节筛选" class="toolbar-select">
+            <el-option v-for="item in chapterOptions" :key="item.id" :label="item.title" :value="item.id" />
+          </el-select>
+          <el-select v-model="filters.questionType" clearable placeholder="按题型筛选" class="toolbar-select">
+            <el-option label="单选题" value="SINGLE" />
+            <el-option label="判断题" value="JUDGE" />
+            <el-option label="填空题" value="BLANK" />
+            <el-option label="主观题" value="SUBJECTIVE" />
+          </el-select>
+          <el-input
+            v-model="filters.keyword"
+            placeholder="按题干关键字搜索"
+            clearable
+            class="search-input"
+            @keyup.enter="handleSearch"
+            @clear="handleSearch"
+          />
+          <el-button type="primary" @click="handleSearch">查询</el-button>
+        </div>
+
+        <el-table v-loading="loadingQuestions" :data="pagedAvailableQuestions" border>
+          <el-table-column label="题型" width="90" align="center">
+            <template #default="{ row }">
+              {{ getQuestionTypeText(row.questionType) }}
+            </template>
+          </el-table-column>
+          <el-table-column label="难度" width="90" align="center">
+            <template #default="{ row }">
+              {{ getDifficultyText(row.difficulty) }}
+            </template>
+          </el-table-column>
+          <el-table-column label="章节" min-width="150">
+            <template #default="{ row }">
+              {{ getChapterTitle(row.chapterId) }}
+            </template>
+          </el-table-column>
+          <el-table-column prop="stem" label="题干" min-width="280" />
+          <el-table-column prop="score" label="分值" width="80" align="center" />
+          <el-table-column label="正确答案" width="100" align="center">
+            <template #default="{ row }">
+              {{ getAnswerText(row) }}
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="120" fixed="right">
+            <template #default="{ row }">
+              <el-button
+                v-if="!isSelected(row.id)"
+                link
+                type="primary"
+                :disabled="!isDraftPaper"
+                @click="addQuestion(row)"
+              >
+                加入试卷
+              </el-button>
+              <el-button
+                v-else
+                link
+                type="danger"
+                :disabled="!isDraftPaper"
+                @click="removeSelectedQuestion(row.id)"
+              >
+                移除
+              </el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+
+        <div class="pagination-wrap">
+          <el-pagination
+            background
+            layout="total, sizes, prev, pager, next"
+            :current-page="page"
+            :page-size="size"
+            :page-sizes="[5, 10, 20]"
+            :total="availableQuestions.length"
+            @current-change="handlePageChange"
+            @size-change="handleSizeChange"
+          />
+        </div>
+      </el-card>
+
+      <aside class="selected-sidebar">
+        <div class="selected-header">
+          <div>
+            <h3>已选试题</h3>
+            <p>总题数：{{ selectedQuestions.length }}　总分：{{ totalScore }}</p>
+          </div>
+        </div>
+
+        <div class="selected-scroll">
           <div v-if="selectedQuestions.length === 0" class="empty-tip">当前还没有选择题目</div>
-          <div v-else class="selected-list">
-            <div v-for="item in selectedQuestions" :key="item.questionId" class="selected-item">
-              <div class="selected-text">{{ item.sortNo }}. {{ item.stem }}</div>
-              <el-button link type="danger" @click="removeSelectedQuestion(item.questionId)">移除</el-button>
-            </div>
-          </div>
-        </el-card>
-      </el-col>
+          <el-collapse v-else v-model="selectedGroupNames" class="selected-collapse">
+            <el-collapse-item v-for="group in selectedQuestionGroups" :key="group.type" :name="group.type">
+              <template #title>
+                <div class="group-title">
+                  <span>{{ group.label }}</span>
+                  <span>{{ group.questions.length }}题</span>
+                </div>
+              </template>
+              <div v-if="group.questions.length === 0" class="group-empty">暂无该题型</div>
+              <div v-else class="selected-list">
+                <div v-for="item in group.questions" :key="item.questionId" class="selected-item">
+                  <div class="selected-main">
+                    <div class="selected-line">
+                      <span class="selected-index">{{ item.sortNo }}.</span>
+                      <el-tag size="small" effect="plain">{{ getQuestionTypeText(item.questionType) }}</el-tag>
+                      <span class="selected-score">{{ item.score || 0 }}分</span>
+                    </div>
+                    <div class="selected-text" :title="item.stem">{{ item.stem }}</div>
+                  </div>
+                  <el-button link type="danger" :disabled="!isDraftPaper" @click="removeSelectedQuestion(item.questionId)">移除</el-button>
+                </div>
+              </div>
+            </el-collapse-item>
+          </el-collapse>
+        </div>
 
-      <el-col :span="17">
-        <el-card shadow="never">
-          <div class="toolbar">
-            <el-select v-model="filters.chapterId" clearable placeholder="按章节筛选" class="toolbar-select">
-              <el-option v-for="item in chapterOptions" :key="item.id" :label="item.title" :value="item.id" />
-            </el-select>
-            <el-select v-model="filters.questionType" clearable placeholder="按题型筛选" class="toolbar-select">
-              <el-option label="单选题" value="SINGLE" />
-              <el-option label="判断题" value="JUDGE" />
-            </el-select>
-            <el-input
-              v-model="filters.keyword"
-              placeholder="按题干关键字搜索"
-              clearable
-              class="search-input"
-              @keyup.enter="handleSearch"
-              @clear="handleSearch"
-            />
-            <el-button type="primary" @click="handleSearch">查询</el-button>
-          </div>
-
-          <el-table v-loading="loadingQuestions" :data="pagedAvailableQuestions" border>
-            <el-table-column label="题型" width="90" align="center">
-              <template #default="{ row }">
-                {{ row.questionType === 'JUDGE' ? '判断题' : '单选题' }}
-              </template>
-            </el-table-column>
-            <el-table-column label="章节" min-width="160">
-              <template #default="{ row }">
-                {{ getChapterTitle(row.chapterId) }}
-              </template>
-            </el-table-column>
-            <el-table-column prop="stem" label="题干" min-width="280" />
-            <el-table-column prop="score" label="分值" width="80" align="center" />
-            <el-table-column label="正确答案" width="100" align="center">
-              <template #default="{ row }">
-                {{ getAnswerText(row) }}
-              </template>
-            </el-table-column>
-            <el-table-column label="操作" width="120" fixed="right">
-              <template #default="{ row }">
-                <el-button
-                  v-if="!isSelected(row.id)"
-                  link
-                  type="primary"
-                  :disabled="!isDraftPaper"
-                  @click="addQuestion(row)"
-                >
-                  加入试卷
-                </el-button>
-                <el-button
-                  v-else
-                  link
-                  type="danger"
-                  :disabled="!isDraftPaper"
-                  @click="removeSelectedQuestion(row.id)"
-                >
-                  移除
-                </el-button>
-              </template>
-            </el-table-column>
-          </el-table>
-
-          <div class="pagination-wrap">
-            <el-pagination
-              background
-              layout="total, sizes, prev, pager, next"
-              :current-page="page"
-              :page-size="size"
-              :page-sizes="[5, 10, 20]"
-              :total="availableQuestions.length"
-              @current-change="handlePageChange"
-              @size-change="handleSizeChange"
-            />
-          </div>
-        </el-card>
-      </el-col>
-    </el-row>
+        <div class="selected-actions">
+          <el-button type="primary" :loading="saving" :disabled="!isDraftPaper" @click="handleSaveQuestions">保存组卷</el-button>
+          <el-button type="success" :loading="syncing" :disabled="!isDraftPaper" @click="handleSyncBatch">同步</el-button>
+          <el-button
+            type="warning"
+            :loading="publishingBatch"
+            :disabled="!isDraftPaper"
+            @click="handleSyncAndPublishBatch"
+          >
+            发布同批
+          </el-button>
+        </div>
+      </aside>
+    </div>
   </div>
 </template>
 
@@ -140,7 +185,7 @@ import { Refresh } from '@element-plus/icons-vue'
 import request from '../utils/request'
 import type { ApiResponse } from '../types/auth'
 import type { TeacherChapterItem } from '../types/chapter'
-import type { TeacherQuestionItem } from '../types/question'
+import type { QuestionType, TeacherQuestionItem } from '../types/question'
 import type { TeacherPaperDetailItem, TeacherPaperItem, TeacherPaperQuestionItem } from '../types/paper'
 import { formatDateTime } from '../utils/format'
 
@@ -167,6 +212,7 @@ interface RawPaperQuestionItem {
   questionId?: string | number
   chapterId?: string | number
   questionType?: string | null
+  difficulty?: string | null
   stem?: string | null
   optionA?: string | null
   optionB?: string | null
@@ -182,6 +228,7 @@ interface RawTeacherQuestionItem {
   chapterId?: string | number
   teacherId?: string | number
   questionType?: string | null
+  difficulty?: string | null
   stem?: string | null
   optionA?: string | null
   optionB?: string | null
@@ -194,6 +241,12 @@ interface RawTeacherQuestionItem {
   updateTime?: string | null
 }
 
+interface SelectedQuestionGroup {
+  type: QuestionType
+  label: string
+  questions: TeacherPaperQuestionItem[]
+}
+
 const route = useRoute()
 const router = useRouter()
 const loadingQuestions = ref(false)
@@ -203,6 +256,7 @@ const publishingBatch = ref(false)
 const availableQuestions = ref<TeacherQuestionItem[]>([])
 const chapterOptions = ref<TeacherChapterItem[]>([])
 const selectedQuestions = ref<TeacherPaperQuestionItem[]>([])
+const selectedGroupNames = ref<QuestionType[]>(['SINGLE', 'JUDGE', 'BLANK', 'SUBJECTIVE'])
 const page = ref(1)
 const size = ref(10)
 
@@ -243,6 +297,49 @@ const pagedAvailableQuestions = computed(() => {
   const start = (page.value - 1) * size.value
   return availableQuestions.value.slice(start, start + size.value)
 })
+const selectedQuestionGroups = computed<SelectedQuestionGroup[]>(() => [
+  {
+    type: 'SINGLE',
+    label: '一、单选题',
+    questions: selectedQuestions.value.filter((item) => item.questionType === 'SINGLE'),
+  },
+  {
+    type: 'JUDGE',
+    label: '二、判断题',
+    questions: selectedQuestions.value.filter((item) => item.questionType === 'JUDGE'),
+  },
+  {
+    type: 'BLANK',
+    label: '三、填空题',
+    questions: selectedQuestions.value.filter((item) => item.questionType === 'BLANK'),
+  },
+  {
+    type: 'SUBJECTIVE',
+    label: '四、主观题',
+    questions: selectedQuestions.value.filter((item) => item.questionType === 'SUBJECTIVE'),
+  },
+])
+
+function questionTypeOrder(questionType: TeacherQuestionItem['questionType']): number {
+  if (questionType === 'SINGLE') return 1
+  if (questionType === 'JUDGE') return 2
+  if (questionType === 'BLANK') return 3
+  if (questionType === 'SUBJECTIVE') return 4
+  return 99
+}
+
+function normalizeSelectedOrder(): void {
+  selectedQuestions.value = selectedQuestions.value
+    .map((item, index) => ({ ...item, originalIndex: index }))
+    .sort((left, right) => {
+      const typeCompare = questionTypeOrder(left.questionType) - questionTypeOrder(right.questionType)
+      return typeCompare !== 0 ? typeCompare : left.originalIndex - right.originalIndex
+    })
+    .map((item, index) => {
+      const { originalIndex: _originalIndex, ...question } = item
+      return { ...question, sortNo: index + 1 }
+    })
+}
 
 function normalizeDateTimeForForm(value?: string | null): string {
   if (!value) return ''
@@ -250,11 +347,20 @@ function normalizeDateTimeForForm(value?: string | null): string {
 }
 
 function normalizeTeacherQuestion(item: RawTeacherQuestionItem): TeacherQuestionItem {
+  const rawQuestionType =
+    item.questionType === 'JUDGE' || item.questionType === 'BLANK' || item.questionType === 'SUBJECTIVE'
+      ? item.questionType
+      : 'SINGLE'
+  const rawDifficulty =
+    item.difficulty === 'EASY' || item.difficulty === 'HARD'
+      ? item.difficulty
+      : 'MEDIUM'
   return {
     id: String(item.id),
     chapterId: item.chapterId == null ? '' : String(item.chapterId),
     teacherId: item.teacherId == null ? '' : String(item.teacherId),
-    questionType: item.questionType === 'JUDGE' ? 'JUDGE' : 'SINGLE',
+    questionType: rawQuestionType,
+    difficulty: rawDifficulty,
     stem: item.stem ?? '',
     optionA: item.optionA ?? '',
     optionB: item.optionB ?? '',
@@ -269,12 +375,21 @@ function normalizeTeacherQuestion(item: RawTeacherQuestionItem): TeacherQuestion
 }
 
 function normalizePaperQuestion(item: RawPaperQuestionItem): TeacherPaperQuestionItem {
+  const rawQuestionType =
+    item.questionType === 'JUDGE' || item.questionType === 'BLANK' || item.questionType === 'SUBJECTIVE'
+      ? item.questionType
+      : 'SINGLE'
+  const rawDifficulty =
+    item.difficulty === 'EASY' || item.difficulty === 'HARD'
+      ? item.difficulty
+      : 'MEDIUM'
   return {
     paperQuestionId: item.paperQuestionId == null ? '' : String(item.paperQuestionId),
     sortNo: Number(item.sortNo ?? 0),
     questionId: item.questionId == null ? '' : String(item.questionId),
     chapterId: item.chapterId == null ? '' : String(item.chapterId),
-    questionType: item.questionType === 'JUDGE' ? 'JUDGE' : 'SINGLE',
+    questionType: rawQuestionType,
+    difficulty: rawDifficulty,
     stem: item.stem ?? '',
     optionA: item.optionA ?? '',
     optionB: item.optionB ?? '',
@@ -317,7 +432,33 @@ function getAnswerText(row: TeacherQuestionItem | TeacherPaperQuestionItem): str
   if (row.questionType === 'JUDGE') {
     return row.correctAnswer === 'A' ? '正确' : '错误'
   }
+  if (row.questionType === 'SUBJECTIVE') {
+    return row.correctAnswer ? '参考答案已填写' : '-'
+  }
   return row.correctAnswer
+}
+
+function getQuestionTypeText(questionType: TeacherQuestionItem['questionType']): string {
+  if (questionType === 'JUDGE') {
+    return '判断题'
+  }
+  if (questionType === 'BLANK') {
+    return '填空题'
+  }
+  if (questionType === 'SUBJECTIVE') {
+    return '主观题'
+  }
+  return '单选题'
+}
+
+function getDifficultyText(difficulty: TeacherQuestionItem['difficulty']): string {
+  if (difficulty === 'EASY') {
+    return '简单'
+  }
+  if (difficulty === 'HARD') {
+    return '困难'
+  }
+  return '中等'
 }
 
 function isSelected(questionId: string): boolean {
@@ -332,6 +473,7 @@ function addQuestion(row: TeacherQuestionItem): void {
     questionId: row.id,
     chapterId: row.chapterId,
     questionType: row.questionType,
+    difficulty: row.difficulty,
     stem: row.stem,
     optionA: row.optionA,
     optionB: row.optionB,
@@ -341,12 +483,13 @@ function addQuestion(row: TeacherQuestionItem): void {
     analysis: row.analysis,
     score: row.score,
   })
+  normalizeSelectedOrder()
 }
 
 function removeSelectedQuestion(questionId: string): void {
   selectedQuestions.value = selectedQuestions.value
     .filter((item) => item.questionId !== questionId)
-    .map((item, index) => ({ ...item, sortNo: index + 1 }))
+  normalizeSelectedOrder()
 }
 
 function handleSearch(): void {
@@ -372,6 +515,7 @@ async function loadPaperDetail(): Promise<void> {
   const response = await request.get<never, ApiResponse<RawTeacherPaperItem>>(`/api/teacher/papers/${paperId.value}`)
   fillPaperDetail(response.data)
   selectedQuestions.value = [...paperDetail.questions].sort((a, b) => a.sortNo - b.sortNo)
+  normalizeSelectedOrder()
 }
 
 async function loadAvailableQuestions(): Promise<void> {
@@ -494,58 +638,88 @@ onMounted(() => {
   gap: 16px;
 }
 
-.page-header {
+.paper-summary {
+  padding: 16px 18px;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.summary-top {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
 }
 
-.page-header-main {
+.summary-title-block {
+  display: flex;
+  align-items: center;
+  gap: 18px;
   flex: 1;
   min-width: 0;
 }
 
-.title-row {
-  position: relative;
-  min-height: 40px;
-}
-
 .back-link {
-  position: absolute;
-  left: 0;
-  top: 50%;
-  padding-left: 0;
-  transform: translateY(-50%);
+  flex: 0 0 auto;
 }
 
-.title-center {
+.summary-heading {
   display: flex;
   align-items: center;
-  justify-content: center;
-  min-height: 40px;
-  padding: 0 120px;
+  gap: 10px;
+  min-width: 0;
 }
 
-.page-header h2 {
+.summary-heading h2 {
   margin: 0;
-  font-size: 24px;
+  overflow: hidden;
   color: #1f2937;
-  text-align: center;
+  font-size: 22px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.page-header p {
-  margin: 8px 0 0;
+.summary-grid {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) minmax(120px, 1fr) minmax(320px, 2.2fr) minmax(100px, 0.8fr) minmax(100px, 0.8fr);
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.summary-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid #edf0f5;
+  border-radius: 4px;
+  background: #f8fafc;
+}
+
+.summary-item span {
   color: #6b7280;
+  font-size: 12px;
 }
 
-.page-actions,
+.summary-item strong {
+  overflow: hidden;
+  color: #1f2937;
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.summary-time {
+  min-width: 0;
+}
+
 .toolbar {
   display: flex;
   gap: 12px;
-}
-
-.toolbar {
   margin-bottom: 16px;
   flex-wrap: wrap;
 }
@@ -558,51 +732,178 @@ onMounted(() => {
   width: 280px;
 }
 
-.sticky-card {
-  margin-bottom: 16px;
+.compose-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 16px;
+  align-items: start;
 }
 
-.detail-item {
-  margin-bottom: 10px;
-  color: #374151;
+.question-bank-panel {
+  min-width: 0;
 }
 
-.detail-item span {
-  color: #6b7280;
+.selected-sidebar {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 32px);
+  min-height: 520px;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  background: #fff;
 }
 
 .readonly-tip {
-  margin-bottom: 10px;
+  margin-top: 12px;
   color: #d97706;
   line-height: 1.6;
 }
 
+.selected-header {
+  padding: 16px 16px 12px;
+  border-bottom: 1px solid #eef0f4;
+}
+
+.selected-header h3 {
+  margin: 0 0 6px;
+  color: #111827;
+  font-size: 18px;
+}
+
+.selected-header p {
+  margin: 0;
+  color: #4b5563;
+  font-size: 13px;
+}
+
+.selected-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px 12px 12px;
+}
+
 .empty-tip {
+  padding: 20px 4px;
   color: #9ca3af;
+  text-align: center;
+}
+
+.selected-collapse {
+  border-top: 0;
+  border-bottom: 0;
+}
+
+.selected-collapse :deep(.el-collapse-item__header) {
+  height: 42px;
+  border-bottom-color: #eef0f4;
+}
+
+.selected-collapse :deep(.el-collapse-item__content) {
+  padding-bottom: 12px;
+}
+
+.group-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding-right: 8px;
+  color: #374151;
+  font-weight: 700;
+}
+
+.group-empty {
+  padding: 8px 0;
+  color: #9ca3af;
+  font-size: 13px;
 }
 
 .selected-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .selected-item {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
   align-items: flex-start;
+  padding: 9px 8px;
+  border: 1px solid #edf0f5;
+  border-radius: 4px;
+  background: #fbfcfe;
+}
+
+.selected-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.selected-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.selected-index {
+  color: #111827;
+  font-weight: 700;
+}
+
+.selected-score {
+  color: #6b7280;
+  font-size: 12px;
 }
 
 .selected-text {
-  flex: 1;
+  display: -webkit-box;
+  overflow: hidden;
   color: #374151;
-  line-height: 1.6;
+  font-size: 13px;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.selected-actions {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: 1fr 0.8fr 0.9fr;
+  gap: 8px;
+  padding: 12px;
+  border-top: 1px solid #eef0f4;
+  background: #fff;
+}
+
+.selected-actions .el-button {
+  min-width: 0;
+  margin-left: 0;
 }
 
 .pagination-wrap {
   display: flex;
   justify-content: flex-end;
   margin-top: 20px;
+}
+
+@media (max-width: 1360px) {
+  .compose-layout {
+    grid-template-columns: minmax(0, 1fr) 330px;
+  }
+
+  .summary-grid {
+    grid-template-columns: repeat(2, minmax(160px, 1fr));
+  }
+
+  .summary-time {
+    grid-column: span 2;
+  }
 }
 </style>

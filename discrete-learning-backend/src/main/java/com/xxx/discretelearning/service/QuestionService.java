@@ -6,7 +6,6 @@ import com.xxx.discretelearning.vo.QuestionImportResultVO;
 import com.xxx.discretelearning.vo.QuestionVO;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.math.BigDecimal;
 import java.util.List;
 
 public interface QuestionService {
@@ -17,7 +16,7 @@ public interface QuestionService {
 
     void delete(Long teacherId, Long questionId);
 
-    List<QuestionVO> list(Long teacherId, Long chapterId, String questionType, BigDecimal score, String keyword);
+    List<QuestionVO> list(Long teacherId, Long chapterId, String questionType, String difficulty, String keyword);
 
     QuestionVO getById(Long teacherId, Long questionId);
 

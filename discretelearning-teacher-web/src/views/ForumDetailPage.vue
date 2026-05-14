@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="page-card">
     <div class="page-header">
       <div class="page-header-main">
@@ -25,7 +25,11 @@
             <span>帖子类型：</span>
             <el-tag size="small" effect="plain">{{ getPostTypeLabel(detail.postType) }}</el-tag>
           </div>
-          <div class="detail-item"><span>发帖人：</span>{{ detail.userName || '-' }}</div>
+          <div class="detail-item detail-user">
+            <span>发帖人：</span>
+            <el-avatar :size="30" :src="detail.userAvatarUrl">{{ getAvatarFallback(detail.userName) }}</el-avatar>
+            <span class="user-name">{{ detail.userName || '-' }}</span>
+          </div>
           <div class="detail-item"><span>发布时间：</span>{{ formatDateTime(detail.createTime) }}</div>
           <div class="detail-item"><span>最后更新：</span>{{ formatDateTime(detail.updateTime) }}</div>
           <div class="detail-item"><span>回复数：</span>{{ detail.replyCount }}</div>
@@ -58,7 +62,14 @@
           </template>
 
           <el-table v-loading="loading" :data="pagedReplyList" border>
-            <el-table-column prop="userName" label="回复人" width="140" />
+            <el-table-column label="回复人" width="180">
+              <template #default="{ row }">
+                <div class="user-cell">
+                  <el-avatar :size="28" :src="row.userAvatarUrl">{{ getAvatarFallback(row.userName) }}</el-avatar>
+                  <span>{{ row.userName || '-' }}</span>
+                </div>
+              </template>
+            </el-table-column>
             <el-table-column prop="content" label="回复内容" min-width="260" />
             <el-table-column label="回复时间" min-width="180">
               <template #default="{ row }">
@@ -111,6 +122,7 @@ interface RawForumPostDetailItem {
   content?: string | null
   userId?: string | number
   userName?: string | null
+  userAvatarUrl?: string | null
   createTime?: string | null
   updateTime?: string | null
   replyCount?: number | null
@@ -121,6 +133,7 @@ interface RawForumReplyItem {
   postId?: string | number
   userId?: string | number
   userName?: string | null
+  userAvatarUrl?: string | null
   content?: string | null
   createTime?: string | null
 }
@@ -151,6 +164,7 @@ const detail = reactive<ForumPostDetailItem>({
   content: '',
   userId: '',
   userName: '',
+  userAvatarUrl: '',
   createTime: '',
   updateTime: '',
   replyCount: 0,
@@ -168,6 +182,7 @@ function fillDetail(item: RawForumPostDetailItem): void {
   detail.content = item.content ?? ''
   detail.userId = item.userId == null ? '' : String(item.userId)
   detail.userName = item.userName ?? '未知用户'
+  detail.userAvatarUrl = item.userAvatarUrl ?? ''
   detail.createTime = normalizeDateTimeForForm(item.createTime)
   detail.updateTime = normalizeDateTimeForForm(item.updateTime)
   detail.replyCount = Number(item.replyCount ?? 0)
@@ -177,12 +192,18 @@ function getPostTypeLabel(postType: ForumPostType): string {
   return FORUM_POST_TYPE_LABELS[postType] ?? '学习交流'
 }
 
+function getAvatarFallback(name?: string): string {
+  const displayName = name?.trim()
+  return displayName ? displayName.slice(0, 1).toUpperCase() : '?'
+}
+
 function normalizeReply(item: RawForumReplyItem): ForumReplyItem {
   return {
     replyId: String(item.replyId),
     postId: item.postId == null ? '' : String(item.postId),
     userId: item.userId == null ? '' : String(item.userId),
     userName: item.userName ?? '未知用户',
+    userAvatarUrl: item.userAvatarUrl ?? '',
     content: item.content ?? '',
     createTime: normalizeDateTimeForForm(item.createTime),
   }
@@ -337,6 +358,17 @@ onMounted(() => {
   color: #374151;
 }
 
+.detail-user,
+.user-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.user-name {
+  color: #374151;
+}
+
 .detail-item span {
   color: #6b7280;
 }
@@ -375,3 +407,5 @@ onMounted(() => {
   color: #6b7280;
 }
 </style>
+
+

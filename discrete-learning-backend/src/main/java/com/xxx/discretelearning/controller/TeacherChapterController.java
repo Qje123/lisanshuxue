@@ -5,7 +5,9 @@ import com.xxx.discretelearning.common.Result;
 import com.xxx.discretelearning.common.exception.BusinessException;
 import com.xxx.discretelearning.dto.TeacherChapterCreateRequest;
 import com.xxx.discretelearning.dto.TeacherChapterUpdateRequest;
+import com.xxx.discretelearning.service.AssignmentImageStorageService;
 import com.xxx.discretelearning.service.TeacherChapterService;
+import com.xxx.discretelearning.vo.ChapterVideoUploadVO;
 import com.xxx.discretelearning.vo.ChapterVO;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -18,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -26,9 +29,12 @@ import java.util.List;
 public class TeacherChapterController {
 
     private final TeacherChapterService teacherChapterService;
+    private final AssignmentImageStorageService assignmentImageStorageService;
 
-    public TeacherChapterController(TeacherChapterService teacherChapterService) {
+    public TeacherChapterController(TeacherChapterService teacherChapterService,
+                                    AssignmentImageStorageService assignmentImageStorageService) {
         this.teacherChapterService = teacherChapterService;
+        this.assignmentImageStorageService = assignmentImageStorageService;
     }
 
     @PostMapping
@@ -65,6 +71,14 @@ public class TeacherChapterController {
     public Result<ChapterVO> getById(@PathVariable Long id, HttpServletRequest httpServletRequest) {
         Long teacherId = requireTeacherId(httpServletRequest);
         return Result.success(teacherChapterService.getById(teacherId, id));
+    }
+
+    @PostMapping("/upload-video")
+    public Result<ChapterVideoUploadVO> uploadVideo(@RequestParam("file") MultipartFile file,
+                                                    HttpServletRequest httpServletRequest) {
+        requireTeacherId(httpServletRequest);
+        String videoUrl = assignmentImageStorageService.storeChapterVideo(file);
+        return Result.success(new ChapterVideoUploadVO(videoUrl));
     }
 
     private Long requireTeacherId(HttpServletRequest request) {

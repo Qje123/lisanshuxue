@@ -40,7 +40,7 @@ public class PaperServiceImpl implements PaperService {
     private static final String PAPER_STATUS_DRAFT = "DRAFT";
     private static final String PAPER_STATUS_PUBLISHED = "PUBLISHED";
     private static final String PAPER_STATUS_CANCELLED = "CANCELLED";
-    private static final Set<String> PAPER_TYPE_QUESTION_ALLOWED = Set.of("SINGLE", "JUDGE");
+    private static final Set<String> PAPER_TYPE_QUESTION_ALLOWED = Set.of("SINGLE", "JUDGE", "BLANK", "SUBJECTIVE");
     private static final int MIN_DURATION_MINUTES = 10;
     private static final int MAX_DURATION_MINUTES = 180;
 
@@ -187,8 +187,22 @@ public class PaperServiceImpl implements PaperService {
         paperQuestionMapper.delete(new LambdaQueryWrapper<PaperQuestion>()
                 .eq(PaperQuestion::getPaperId, paperId));
 
+        Map<Long, Question> questionMap = questions.stream()
+                .collect(Collectors.toMap(Question::getId, Function.identity()));
+        List<Long> sortedQuestionIds = uniqueQuestionIds.stream()
+                .sorted((leftId, rightId) -> {
+                    Question left = questionMap.get(leftId);
+                    Question right = questionMap.get(rightId);
+                    int typeCompare = Integer.compare(questionTypeOrder(left), questionTypeOrder(right));
+                    if (typeCompare != 0) {
+                        return typeCompare;
+                    }
+                    return Integer.compare(insertionOrder(uniqueQuestionIds, leftId), insertionOrder(uniqueQuestionIds, rightId));
+                })
+                .toList();
+
         int sortNo = 1;
-        for (Long questionId : uniqueQuestionIds) {
+        for (Long questionId : sortedQuestionIds) {
             PaperQuestion paperQuestion = new PaperQuestion();
             paperQuestion.setPaperId(paperId);
             paperQuestion.setQuestionId(questionId);
@@ -216,10 +230,11 @@ public class PaperServiceImpl implements PaperService {
                 .collect(Collectors.toMap(Question::getId, Function.identity()));
 
         List<PaperQuestionVO> result = new ArrayList<>();
-        for (PaperQuestion paperQuestion : paperQuestions) {
+        int displaySortNo = 1;
+        for (PaperQuestion paperQuestion : sortPaperQuestionsByType(paperQuestions, questionMap)) {
             Question question = questionMap.get(paperQuestion.getQuestionId());
             if (question != null) {
-                result.add(toPaperQuestionVO(paperQuestion, question));
+                result.add(toPaperQuestionVO(paperQuestion, question, displaySortNo++));
             }
         }
         return result;
@@ -230,7 +245,7 @@ public class PaperServiceImpl implements PaperService {
     public int syncQuestionsToBatch(Long teacherId, Long paperId) {
         Paper currentPaper = requireOwnedPaper(teacherId, paperId);
         requireDraftPaper(currentPaper, "只有草稿试卷才可同步题目");
-        List<PaperQuestion> sourceQuestions = loadSourcePaperQuestions(paperId);
+        List<PaperQuestion> sourceQuestions = loadSourcePaperQuestions(teacherId, paperId);
         List<Paper> siblingPapers = loadBatchSiblingDraftPapers(currentPaper);
         copyQuestionsToPapers(siblingPapers, sourceQuestions, currentPaper.getTotalScore());
         return siblingPapers.size();
@@ -242,7 +257,7 @@ public class PaperServiceImpl implements PaperService {
         Paper currentPaper = requireOwnedPaper(teacherId, paperId);
         requireDraftPaper(currentPaper, "只有草稿试卷才可批量发布");
         validateTimeRange(currentPaper.getStartTime(), currentPaper.getEndTime());
-        List<PaperQuestion> sourceQuestions = loadSourcePaperQuestions(paperId);
+        List<PaperQuestion> sourceQuestions = loadSourcePaperQuestions(teacherId, paperId);
         BigDecimal totalScore = calculateTotalScore(loadQuestionsByPaperQuestions(teacherId, sourceQuestions));
         if (totalScore.compareTo(BigDecimal.ZERO) <= 0) {
             throw new BusinessException("试卷总分必须大于0，不能发布");
@@ -344,7 +359,7 @@ public class PaperServiceImpl implements PaperService {
                 .map(Question::getQuestionType)
                 .anyMatch(questionType -> !PAPER_TYPE_QUESTION_ALLOWED.contains(questionType));
         if (hasInvalidQuestionType) {
-            throw new BusinessException("试卷只允许选择SINGLE或JUDGE题目");
+            throw new BusinessException("试卷只允许选择SINGLE、JUDGE、BLANK或SUBJECTIVE题目");
         }
         return questions;
     }
@@ -366,7 +381,7 @@ public class PaperServiceImpl implements PaperService {
                 .eq(ExamRecord::getPaperId, paperId)) > 0;
     }
 
-    private List<PaperQuestion> loadSourcePaperQuestions(Long paperId) {
+    private List<PaperQuestion> loadSourcePaperQuestions(Long teacherId, Long paperId) {
         List<PaperQuestion> sourceQuestions = paperQuestionMapper.selectList(new LambdaQueryWrapper<PaperQuestion>()
                 .eq(PaperQuestion::getPaperId, paperId)
                 .orderByAsc(PaperQuestion::getSortNo)
@@ -374,7 +389,9 @@ public class PaperServiceImpl implements PaperService {
         if (sourceQuestions.isEmpty()) {
             throw new BusinessException("请先完成当前试卷组卷，再执行同步");
         }
-        return sourceQuestions;
+        Map<Long, Question> questionMap = loadQuestionsByPaperQuestions(teacherId, sourceQuestions).stream()
+                .collect(Collectors.toMap(Question::getId, Function.identity()));
+        return renumberPaperQuestions(sortPaperQuestionsByType(sourceQuestions, questionMap));
     }
 
     private List<Paper> loadBatchSiblingDraftPapers(Paper currentPaper) {
@@ -401,11 +418,12 @@ public class PaperServiceImpl implements PaperService {
         for (Paper targetPaper : targetPapers) {
             paperQuestionMapper.delete(new LambdaQueryWrapper<PaperQuestion>()
                     .eq(PaperQuestion::getPaperId, targetPaper.getId()));
+            int sortNo = 1;
             for (PaperQuestion sourceQuestion : sourceQuestions) {
                 PaperQuestion copiedQuestion = new PaperQuestion();
                 copiedQuestion.setPaperId(targetPaper.getId());
                 copiedQuestion.setQuestionId(sourceQuestion.getQuestionId());
-                copiedQuestion.setSortNo(sourceQuestion.getSortNo());
+                copiedQuestion.setSortNo(sortNo++);
                 paperQuestionMapper.insert(copiedQuestion);
             }
             targetPaper.setTotalScore(totalScore);
@@ -476,6 +494,60 @@ public class PaperServiceImpl implements PaperService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
+    private int questionTypeOrder(Question question) {
+        if (question == null || question.getQuestionType() == null) {
+            return 99;
+        }
+        return switch (question.getQuestionType()) {
+            case "SINGLE" -> 1;
+            case "JUDGE" -> 2;
+            case "BLANK" -> 3;
+            case "SUBJECTIVE" -> 4;
+            default -> 99;
+        };
+    }
+
+    private int insertionOrder(Set<Long> questionIds, Long questionId) {
+        int index = 0;
+        for (Long currentId : questionIds) {
+            if (Objects.equals(currentId, questionId)) {
+                return index;
+            }
+            index++;
+        }
+        return Integer.MAX_VALUE;
+    }
+
+    private List<PaperQuestion> sortPaperQuestionsByType(List<PaperQuestion> paperQuestions, Map<Long, Question> questionMap) {
+        return paperQuestions.stream()
+                .sorted((left, right) -> {
+                    int typeCompare = Integer.compare(
+                            questionTypeOrder(questionMap.get(left.getQuestionId())),
+                            questionTypeOrder(questionMap.get(right.getQuestionId())));
+                    if (typeCompare != 0) {
+                        return typeCompare;
+                    }
+                    int sortCompare = Integer.compare(
+                            left.getSortNo() == null ? Integer.MAX_VALUE : left.getSortNo(),
+                            right.getSortNo() == null ? Integer.MAX_VALUE : right.getSortNo());
+                    if (sortCompare != 0) {
+                        return sortCompare;
+                    }
+                    return Long.compare(
+                            left.getId() == null ? Long.MAX_VALUE : left.getId(),
+                            right.getId() == null ? Long.MAX_VALUE : right.getId());
+                })
+                .toList();
+    }
+
+    private List<PaperQuestion> renumberPaperQuestions(List<PaperQuestion> paperQuestions) {
+        int sortNo = 1;
+        for (PaperQuestion paperQuestion : paperQuestions) {
+            paperQuestion.setSortNo(sortNo++);
+        }
+        return paperQuestions;
+    }
+
     private Map<Long, ClassInfo> loadClassMap(List<Paper> papers) {
         Set<Long> classIds = papers.stream().map(Paper::getClassId).collect(Collectors.toSet());
         return classInfoMapper.selectBatchIds(classIds).stream()
@@ -521,13 +593,14 @@ public class PaperServiceImpl implements PaperService {
         );
     }
 
-    private PaperQuestionVO toPaperQuestionVO(PaperQuestion paperQuestion, Question question) {
+    private PaperQuestionVO toPaperQuestionVO(PaperQuestion paperQuestion, Question question, Integer sortNo) {
         return new PaperQuestionVO(
                 paperQuestion.getId(),
-                paperQuestion.getSortNo(),
+                sortNo,
                 question.getId(),
                 question.getChapterId(),
                 question.getQuestionType(),
+                question.getDifficulty(),
                 question.getStem(),
                 question.getOptionA(),
                 question.getOptionB(),

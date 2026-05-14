@@ -57,7 +57,8 @@ struct MessageContactPage {
       params: {
         counterpartId: item.userId,
         counterpartName: item.realName ? item.realName : (item.username ? item.username : '未知用户'),
-        counterpartRole: item.role
+        counterpartRole: item.role,
+        counterpartAvatarUrl: item.avatarUrl ? item.avatarUrl : ''
       }
     });
   }
@@ -65,12 +66,18 @@ struct MessageContactPage {
   build() {
     Column() {
       Row() {
+        Blank()
+          .width(32)
 
         Text('选择联系人')
           .fontSize(20)
           .fontWeight(FontWeight.Bold)
           .fontColor('#333333')
+          .layoutWeight(1)
+          .textAlign(TextAlign.Center)
+
         Blank()
+          .width(32)
       }
       .width('100%')
       .padding({ top: 20, bottom: 20, left: 20, right: 20 })
@@ -79,31 +86,34 @@ struct MessageContactPage {
       .alignItems(VerticalAlign.Center)
 
       Column() {
-        TextInput({ text: this.keyword, placeholder: '请输入姓名 / 账号搜索' })
-          .height(44)
-          .backgroundColor('#F5F7FA')
-          .borderRadius(12)
-          .margin({ bottom: 12 })
-          .onChange((value: string) => {
-            this.keyword = value;
-          })
+        Row() {
+          TextInput({ text: this.keyword, placeholder: '请输入姓名 / 账号搜索' })
+            .layoutWeight(1)
+            .height(42)
+            .backgroundColor('#F5F7FA')
+            .borderRadius(12)
+            .margin({ right: 10 })
+            .onChange((value: string) => {
+              this.keyword = value;
+            })
 
-        Button('搜索')
-          .width('100%')
-          .height(40)
-          .backgroundColor('#5C6BC0')
-          .fontColor(Color.White)
-          .borderRadius(12)
-          .onClick(async () => {
-            await this.loadContacts();
-          })
+          Button('搜索')
+            .width(70)
+            .height(42)
+            .backgroundColor('#5C6BC0')
+            .fontColor(Color.White)
+            .borderRadius(12)
+            .onClick(async () => {
+              await this.loadContacts();
+            })
+        }
+        .width('100%')
       }
       .width('100%')
-      .padding(18)
-      .margin({ top: 16, bottom: 8 })
+      .padding({ left: 14, right: 14, top: 14, bottom: 14 })
+      .margin({ top: 14, bottom: 10 })
       .backgroundColor(Color.White)
-      .borderRadius(16)
-      .shadow({ radius: 10, color: 'rgba(0,0,0,0.04)', offsetX: 0, offsetY: 3 })
+      .borderRadius(14)
 
       if (this.isLoading) {
         Column() {
@@ -130,65 +140,78 @@ struct MessageContactPage {
         .justifyContent(FlexAlign.Center)
         .alignItems(HorizontalAlign.Center)
       } else {
-        Scroll() {
-          Column() {
-            ForEach(this.contactList, (item: MessageContactItem, index?: number) => {
+        Column() {
+          ForEach(this.contactList, (item: MessageContactItem, index?: number) => {
+            Row() {
               Row() {
-                Stack({ alignContent: Alignment.Center }) {
-                  Circle()
+                if (item.avatarUrl && item.avatarUrl.length > 0) {
+                  Image(item.avatarUrl ? item.avatarUrl : '')
                     .width(50)
                     .height(50)
-                    .fill('#EAF1FF')
-                  Text(this.getAvatarText(item))
+                    .borderRadius(25)
+                    .objectFit(ImageFit.Cover)
+                } else {
+                  Stack({ alignContent: Alignment.Center }) {
+                    Circle()
+                      .width(50)
+                      .height(50)
+                      .fill('#EAF1FF')
+                    Text(this.getAvatarText(item))
                     .fontSize(20)
                     .fontWeight(FontWeight.Bold)
                     .fontColor('#4E7CFF')
+                  }
                 }
-                .margin({ right: 14 })
-
-                Column() {
-                  Text(item.realName ? item.realName : '未知用户')
-                    .fontSize(17)
-                    .fontWeight(FontWeight.Bold)
-                    .fontColor('#333333')
-                    .width('100%')
-                    .margin({ bottom: 6 })
-                  Text(item.username ? item.username : '暂无账号')
-                    .fontSize(13)
-                    .fontColor('#666666')
-                    .width('100%')
-                    .margin({ bottom: 4 })
-
-                  Text(this.getRoleText(item.role))
-                    .fontSize(12)
-                    .fontColor('#5C6BC0')
-                    .padding({ left: 8, right: 8, top: 3, bottom: 3 })
-                    .backgroundColor('#EEF2FF')
-                    .borderRadius(10)
-                }
-                .layoutWeight(1)
-                .alignItems(HorizontalAlign.Start)
-
-                Text('聊天')
-                  .fontSize(13)
-                  .fontColor('#5C6BC0')
-                  .fontWeight(FontWeight.Medium)
               }
-              .width('100%')
-              .padding(18)
-              .margin({ top: index ? 12 : 0 })
-              .backgroundColor(Color.White)
-              .borderRadius(15)
-              .shadow({ radius: 10, color: 'rgba(0,0,0,0.03)', offsetX: 0, offsetY: 3 })
-              .onClick(() => {
-                this.openChat(item);
-              })
+              .margin({ right: 14 })
+
+              Column() {
+                Text(item.realName ? item.realName : '未知用户')
+                  .fontSize(17)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor('#333333')
+                  .width('100%')
+                  .margin({ bottom: 6 })
+                Text(item.username ? item.username : '暂无账号')
+                  .fontSize(13)
+                  .fontColor('#666666')
+                  .width('100%')
+                  .margin({ bottom: 4 })
+
+                Text(this.getRoleText(item.role))
+                  .fontSize(12)
+                  .fontColor('#5C6BC0')
+                  .padding({ left: 8, right: 8, top: 3, bottom: 3 })
+                  .backgroundColor('#EEF2FF')
+                  .borderRadius(10)
+              }
+              .layoutWeight(1)
+              .alignItems(HorizontalAlign.Start)
+
+              Text('聊天')
+                .fontSize(13)
+                .fontColor('#5C6BC0')
+                .fontWeight(FontWeight.Medium)
+                .padding({ left: 10, right: 10, top: 6, bottom: 6 })
+                .backgroundColor('#F2F4FF')
+                .borderRadius(12)
+            }
+            .width('100%')
+            .padding({ left: 14, right: 14, top: 12, bottom: 12 })
+            .backgroundColor(Color.White)
+            .border({
+              width: { bottom: index === this.contactList.length - 1 ? 0 : 1 },
+              color: '#EEF0F4'
             })
-          }
-          .width('100%')
-          .margin({ bottom: 20 })
+            .onClick(() => {
+              this.openChat(item);
+            })
+          })
         }
-        .layoutWeight(1)
+        .width('100%')
+        .margin({ bottom: 20 })
+        .backgroundColor(Color.White)
+        .borderRadius(16)
       }
     }
     .width('100%')

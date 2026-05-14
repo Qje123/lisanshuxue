@@ -9,12 +9,12 @@ import com.xxx.discretelearning.entity.Assignment;
 import com.xxx.discretelearning.entity.AssignmentSubmit;
 import com.xxx.discretelearning.entity.Chapter;
 import com.xxx.discretelearning.entity.ClassInfo;
-import com.xxx.discretelearning.entity.ClassMember;
+import com.xxx.discretelearning.entity.SysUser;
 import com.xxx.discretelearning.mapper.AssignmentMapper;
 import com.xxx.discretelearning.mapper.AssignmentSubmitMapper;
 import com.xxx.discretelearning.mapper.ChapterMapper;
 import com.xxx.discretelearning.mapper.ClassInfoMapper;
-import com.xxx.discretelearning.mapper.ClassMemberMapper;
+import com.xxx.discretelearning.mapper.SysUserMapper;
 import com.xxx.discretelearning.service.StudentAssignmentService;
 import com.xxx.discretelearning.vo.StudentAssignmentSubmissionVO;
 import com.xxx.discretelearning.vo.StudentAssignmentVO;
@@ -43,22 +43,22 @@ public class StudentAssignmentServiceImpl implements StudentAssignmentService {
 
     private final AssignmentMapper assignmentMapper;
     private final AssignmentSubmitMapper assignmentSubmitMapper;
-    private final ClassMemberMapper classMemberMapper;
     private final ClassInfoMapper classInfoMapper;
     private final ChapterMapper chapterMapper;
+    private final SysUserMapper sysUserMapper;
     private final ObjectMapper objectMapper;
 
     public StudentAssignmentServiceImpl(AssignmentMapper assignmentMapper,
                                         AssignmentSubmitMapper assignmentSubmitMapper,
-                                        ClassMemberMapper classMemberMapper,
                                         ClassInfoMapper classInfoMapper,
                                         ChapterMapper chapterMapper,
+                                        SysUserMapper sysUserMapper,
                                         ObjectMapper objectMapper) {
         this.assignmentMapper = assignmentMapper;
         this.assignmentSubmitMapper = assignmentSubmitMapper;
-        this.classMemberMapper = classMemberMapper;
         this.classInfoMapper = classInfoMapper;
         this.chapterMapper = chapterMapper;
+        this.sysUserMapper = sysUserMapper;
         this.objectMapper = objectMapper;
     }
 
@@ -164,10 +164,8 @@ public class StudentAssignmentServiceImpl implements StudentAssignmentService {
         if (assignment == null || !ASSIGNMENT_STATUS_PUBLISHED.equals(assignment.getStatus())) {
             throw new BusinessException("作业不存在");
         }
-        Long count = classMemberMapper.selectCount(new LambdaQueryWrapper<ClassMember>()
-                .eq(ClassMember::getStudentId, studentId)
-                .eq(ClassMember::getClassId, assignment.getClassId()));
-        if (count == null || count == 0) {
+        SysUser student = sysUserMapper.selectById(studentId);
+        if (student == null || !assignment.getClassId().equals(student.getClassId())) {
             throw new BusinessException("无权限查看该作业");
         }
         return assignment;
@@ -188,11 +186,11 @@ public class StudentAssignmentServiceImpl implements StudentAssignmentService {
     }
 
     private Set<Long> loadStudentClassIds(Long studentId) {
-        return classMemberMapper.selectList(new LambdaQueryWrapper<ClassMember>()
-                        .eq(ClassMember::getStudentId, studentId))
-                .stream()
-                .map(ClassMember::getClassId)
-                .collect(Collectors.toSet());
+        SysUser student = sysUserMapper.selectById(studentId);
+        if (student == null || student.getClassId() == null) {
+            return Set.of();
+        }
+        return Set.of(student.getClassId());
     }
 
     private Map<Long, ClassInfo> loadClassMap(List<Assignment> assignments) {

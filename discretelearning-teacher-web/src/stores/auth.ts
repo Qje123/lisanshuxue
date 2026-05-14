@@ -8,7 +8,7 @@ export const useAuthStore = defineStore('auth', () => {
   const user = ref<LoginUser | null>(getStoredUser())
 
   const isLoggedIn = computed(() => token.value.length > 0)
-  const displayName = computed(() => user.value?.realName || user.value?.username || '教师用户')
+  const displayName = computed(() => user.value?.nickname || user.value?.realName || user.value?.username || '教师用户')
 
   function setAuth(payload: LoginResponse): void {
     token.value = payload.token
@@ -16,7 +16,9 @@ export const useAuthStore = defineStore('auth', () => {
       userId: payload.userId,
       username: payload.username,
       realName: payload.realName,
+      nickname: payload.nickname,
       role: payload.role,
+      avatarUrl: payload.avatarUrl,
     }
     setToken(payload.token)
     setStoredUser(user.value)
@@ -33,8 +35,10 @@ export const useAuthStore = defineStore('auth', () => {
       userId: profile.userId,
       username: profile.username,
       realName: profile.realName,
+      nickname: profile.nickname,
       role: profile.role,
       email: profile.email,
+      avatarUrl: profile.avatarUrl,
     }
     setStoredUser(user.value)
   }

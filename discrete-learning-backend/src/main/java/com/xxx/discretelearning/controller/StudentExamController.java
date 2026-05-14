@@ -4,7 +4,9 @@ import com.xxx.discretelearning.common.Constants;
 import com.xxx.discretelearning.common.Result;
 import com.xxx.discretelearning.common.exception.BusinessException;
 import com.xxx.discretelearning.dto.StudentExamSubmitRequest;
+import com.xxx.discretelearning.service.AssignmentImageStorageService;
 import com.xxx.discretelearning.service.StudentExamService;
+import com.xxx.discretelearning.vo.AssignmentImageUploadVO;
 import com.xxx.discretelearning.vo.StudentExamRecordDetailVO;
 import com.xxx.discretelearning.vo.StudentExamRecordVO;
 import com.xxx.discretelearning.vo.StudentExamSubmitVO;
@@ -16,7 +18,9 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -24,9 +28,12 @@ import java.util.List;
 public class StudentExamController {
 
     private final StudentExamService studentExamService;
+    private final AssignmentImageStorageService assignmentImageStorageService;
 
-    public StudentExamController(StudentExamService studentExamService) {
+    public StudentExamController(StudentExamService studentExamService,
+                                 AssignmentImageStorageService assignmentImageStorageService) {
         this.studentExamService = studentExamService;
+        this.assignmentImageStorageService = assignmentImageStorageService;
     }
 
     @GetMapping("/api/student/papers")
@@ -47,6 +54,14 @@ public class StudentExamController {
                                               HttpServletRequest httpServletRequest) {
         Long studentId = requireStudentId(httpServletRequest);
         return Result.success(studentExamService.submitExam(studentId, request));
+    }
+
+    @PostMapping("/api/student/exams/upload-image")
+    public Result<AssignmentImageUploadVO> uploadImage(@RequestParam("file") MultipartFile file,
+                                                       HttpServletRequest httpServletRequest) {
+        requireStudentId(httpServletRequest);
+        String imageUrl = assignmentImageStorageService.storeStudentExamImage(file);
+        return Result.success(new AssignmentImageUploadVO(imageUrl));
     }
 
     @GetMapping("/api/student/exams/records")

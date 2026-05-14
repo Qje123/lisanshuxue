@@ -1,5 +1,5 @@
 export class ApiConfig {
-  static readonly BASE_URL: string = 'http://192.168.124.2:8080';
+  static readonly BASE_URL: string = 'http://192.168.89.21:8080';
 
   static readonly TOKEN_KEY: string = 'auth_token';
   static readonly USER_ID_KEY: string = 'user_id';

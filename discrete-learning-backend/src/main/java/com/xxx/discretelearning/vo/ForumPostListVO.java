@@ -14,6 +14,7 @@ public class ForumPostListVO {
     private String postType;
     private String contentSummary;
     private String userName;
+    private String userAvatarUrl;
     private LocalDateTime createTime;
     private Integer replyCount;
 }

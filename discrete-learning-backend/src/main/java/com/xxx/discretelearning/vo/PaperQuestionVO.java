@@ -14,6 +14,7 @@ public class PaperQuestionVO {
     private Long questionId;
     private Long chapterId;
     private String questionType;
+    private String difficulty;
     private String stem;
     private String optionA;
     private String optionB;

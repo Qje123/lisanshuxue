@@ -3,15 +3,16 @@ USE `discrete_learning`;
 -- 1) 测试账号（可重复执行）
 -- 演示主账号使用 teacher01、student01、student02、student03
 -- 密码统一为 123456（当前登录逻辑兼容明文与加密）
-INSERT INTO `sys_user` (`id`, `username`, `password`, `real_name`, `role`, `phone`, `email`, `create_time`)
+INSERT INTO `sys_user` (`id`, `username`, `password`, `real_name`, `nickname`, `role`, `phone`, `email`, `create_time`)
 VALUES
-  (2002, 'teacher01', '123456', 'teacher01', 'TEACHER', '13800020001', 'teacher01@example.com', NOW()),
-  (2003, 'student01', '123456', 'student01', 'STUDENT', '13800010001', 'student01@example.com', NOW()),
-  (2004, 'student02', '123456', 'student02', 'STUDENT', '13800010002', 'student02@example.com', NOW()),
-  (2005, 'student03', '123456', 'student03', 'STUDENT', '13800010003', 'student03@example.com', NOW())
+  (2002, 'teacher01', '123456', 'teacher01', '张老师', 'TEACHER', '13800020001', 'teacher01@example.com', NOW()),
+  (2003, 'student01', '123456', 'student01', '小李', 'STUDENT', '13800010001', 'student01@example.com', NOW()),
+  (2004, 'student02', '123456', 'student02', '小王', 'STUDENT', '13800010002', 'student02@example.com', NOW()),
+  (2005, 'student03', '123456', 'student03', '小赵', 'STUDENT', '13800010003', 'student03@example.com', NOW())
 ON DUPLICATE KEY UPDATE
   `password` = VALUES(`password`),
   `real_name` = VALUES(`real_name`),
+  `nickname` = VALUES(`nickname`),
   `role` = VALUES(`role`),
   `phone` = VALUES(`phone`),
   `email` = VALUES(`email`);
@@ -32,27 +33,16 @@ ON DUPLICATE KEY UPDATE
 -- 清理同名冗余班级（保留 id=3001）
 DELETE FROM `class_info` WHERE `class_name` = 'discrete_class_1' AND `id` <> 3001;
 
--- 3) 班级成员：student01、student02 加入离散数学一班
-INSERT INTO `class_member` (`id`, `class_id`, `student_id`, `join_time`)
-SELECT 4001, 3001, @student01_id, NOW()
-WHERE @student01_id IS NOT NULL
-ON DUPLICATE KEY UPDATE
-  `class_id` = VALUES(`class_id`),
-  `student_id` = VALUES(`student_id`);
+-- 3) 班级归属：student01、student02 加入离散数学一班
+UPDATE `sys_user`
+SET `class_id` = 3001,
+    `class_join_time` = NOW()
+WHERE `username` IN ('student01', 'student02');
 
-INSERT INTO `class_member` (`id`, `class_id`, `student_id`, `join_time`)
-SELECT 4002, 3001, @student02_id, NOW()
-WHERE @student02_id IS NOT NULL
-ON DUPLICATE KEY UPDATE
-  `class_id` = VALUES(`class_id`),
-  `student_id` = VALUES(`student_id`);
-
--- 清理该班级下非目标测试学生成员
-DELETE FROM `class_member`
-WHERE `class_id` = 3001
-  AND `student_id` NOT IN (
-    SELECT `id` FROM `sys_user` WHERE `username` IN ('student01', 'student02', 'student03')
-  );
+UPDATE `sys_user`
+SET `class_id` = NULL,
+    `class_join_time` = NULL
+WHERE `username` = 'student03';
 
 -- 4) 测试章节：默认由 teacher01 创建（可重复执行）
 INSERT INTO `chapter` (`id`, `title`, `content`, `sort_no`, `teacher_id`, `create_time`, `update_time`)

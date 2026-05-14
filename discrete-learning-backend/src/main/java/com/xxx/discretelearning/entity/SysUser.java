@@ -22,11 +22,22 @@ public class SysUser {
     @TableField("real_name")
     private String realName;
 
+    private String nickname;
+
     private String role;
 
     private String phone;
 
     private String email;
+
+    @TableField("avatar_url")
+    private String avatarUrl;
+
+    @TableField("class_id")
+    private Long classId;
+
+    @TableField("class_join_time")
+    private LocalDateTime classJoinTime;
 
     @TableField("create_time")
     private LocalDateTime createTime;

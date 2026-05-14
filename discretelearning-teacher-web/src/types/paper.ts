@@ -1,3 +1,5 @@
+import type { QuestionDifficulty, QuestionType } from './question'
+
 export interface TeacherPaperItem {
   id: string
   classId: string
@@ -23,7 +25,8 @@ export interface TeacherPaperQuestionItem {
   sortNo: number
   questionId: string
   chapterId: string
-  questionType: 'SINGLE' | 'JUDGE'
+  questionType: QuestionType
+  difficulty: QuestionDifficulty
   stem: string
   optionA: string
   optionB: string

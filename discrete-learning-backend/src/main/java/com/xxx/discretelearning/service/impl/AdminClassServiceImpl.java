@@ -9,12 +9,10 @@ import com.xxx.discretelearning.dto.AdminClassCreateRequest;
 import com.xxx.discretelearning.dto.AdminClassUpdateRequest;
 import com.xxx.discretelearning.entity.Assignment;
 import com.xxx.discretelearning.entity.ClassInfo;
-import com.xxx.discretelearning.entity.ClassMember;
 import com.xxx.discretelearning.entity.Paper;
 import com.xxx.discretelearning.entity.SysUser;
 import com.xxx.discretelearning.mapper.AssignmentMapper;
 import com.xxx.discretelearning.mapper.ClassInfoMapper;
-import com.xxx.discretelearning.mapper.ClassMemberMapper;
 import com.xxx.discretelearning.mapper.PaperMapper;
 import com.xxx.discretelearning.mapper.SysUserMapper;
 import com.xxx.discretelearning.service.AdminClassService;
@@ -35,18 +33,15 @@ import java.util.stream.Collectors;
 public class AdminClassServiceImpl implements AdminClassService {
 
     private final ClassInfoMapper classInfoMapper;
-    private final ClassMemberMapper classMemberMapper;
     private final AssignmentMapper assignmentMapper;
     private final PaperMapper paperMapper;
     private final SysUserMapper sysUserMapper;
 
     public AdminClassServiceImpl(ClassInfoMapper classInfoMapper,
-                                 ClassMemberMapper classMemberMapper,
                                  AssignmentMapper assignmentMapper,
                                  PaperMapper paperMapper,
                                  SysUserMapper sysUserMapper) {
         this.classInfoMapper = classInfoMapper;
-        this.classMemberMapper = classMemberMapper;
         this.assignmentMapper = assignmentMapper;
         this.paperMapper = paperMapper;
         this.sysUserMapper = sysUserMapper;
@@ -91,8 +86,7 @@ public class AdminClassServiceImpl implements AdminClassService {
                 .collect(Collectors.toMap(SysUser::getId, Function.identity()));
 
         List<AdminClassVO> records = pageData.getRecords().stream().map(classInfo -> {
-            Long studentCount = classMemberMapper.selectCount(
-                    new LambdaQueryWrapper<ClassMember>().eq(ClassMember::getClassId, classInfo.getId()));
+            Long studentCount = countStudentsInClass(classInfo.getId());
             return toClassVO(classInfo, teacherMap.get(classInfo.getTeacherId()), studentCount == null ? 0L : studentCount);
         }).toList();
         return new PageResult<>(pageData.getTotal(), pageData.getCurrent(), pageData.getSize(), records);
@@ -102,8 +96,7 @@ public class AdminClassServiceImpl implements AdminClassService {
     public AdminClassVO getById(Long teacherId, Long id) {
         ClassInfo classInfo = requireOwnedClass(teacherId, id);
         SysUser teacher = sysUserMapper.selectById(classInfo.getTeacherId());
-        Long studentCount = classMemberMapper.selectCount(
-                new LambdaQueryWrapper<ClassMember>().eq(ClassMember::getClassId, classInfo.getId()));
+        Long studentCount = countStudentsInClass(classInfo.getId());
         return toClassVO(classInfo, teacher, studentCount == null ? 0L : studentCount);
     }
 
@@ -119,58 +112,50 @@ public class AdminClassServiceImpl implements AdminClassService {
     @Transactional(rollbackFor = Exception.class)
     public void addStudent(Long teacherId, Long classId, Long studentId) {
         requireOwnedClass(teacherId, classId);
-        requireStudent(studentId);
-        Long exists = classMemberMapper.selectCount(new LambdaQueryWrapper<ClassMember>()
-                .eq(ClassMember::getClassId, classId)
-                .eq(ClassMember::getStudentId, studentId));
-        if (exists != null && exists > 0) {
+        SysUser student = requireStudent(studentId);
+        if (classId.equals(student.getClassId())) {
             throw new BusinessException("学生已在该班级");
         }
-
-        ClassMember member = new ClassMember();
-        member.setClassId(classId);
-        member.setStudentId(studentId);
-        member.setJoinTime(LocalDateTime.now());
-        classMemberMapper.insert(member);
+        if (student.getClassId() != null) {
+            throw new BusinessException("学生已加入其他班级");
+        }
+        student.setClassId(classId);
+        student.setClassJoinTime(LocalDateTime.now());
+        sysUserMapper.updateById(student);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void removeStudent(Long teacherId, Long classId, Long studentId) {
         requireOwnedClass(teacherId, classId);
-        classMemberMapper.delete(new LambdaQueryWrapper<ClassMember>()
-                .eq(ClassMember::getClassId, classId)
-                .eq(ClassMember::getStudentId, studentId));
+        SysUser student = sysUserMapper.selectById(studentId);
+        if (student == null || !classId.equals(student.getClassId())) {
+            return;
+        }
+        student.setClassId(null);
+        student.setClassJoinTime(null);
+        sysUserMapper.updateById(student);
     }
 
     @Override
     public List<ClassMemberVO> members(Long teacherId, Long classId) {
         requireOwnedClass(teacherId, classId);
-        List<ClassMember> memberList = classMemberMapper.selectList(
-                new LambdaQueryWrapper<ClassMember>().eq(ClassMember::getClassId, classId).orderByDesc(ClassMember::getJoinTime));
-        if (memberList.isEmpty()) {
-            return List.of();
-        }
-
-        Set<Long> studentIds = memberList.stream().map(ClassMember::getStudentId).collect(Collectors.toSet());
-        Map<Long, SysUser> studentMap = sysUserMapper.selectBatchIds(studentIds).stream()
-                .collect(Collectors.toMap(SysUser::getId, Function.identity()));
-
-        return memberList.stream().map(member -> {
-            SysUser student = studentMap.get(member.getStudentId());
-            if (student == null) {
-                return new ClassMemberVO(member.getStudentId(), null, null, null, null, null, member.getJoinTime());
-            }
-            return new ClassMemberVO(
-                    student.getId(),
-                    student.getUsername(),
-                    student.getRealName(),
-                    student.getRole(),
-                    student.getPhone(),
-                    student.getEmail(),
-                    member.getJoinTime()
-            );
-        }).toList();
+        return sysUserMapper.selectList(new LambdaQueryWrapper<SysUser>()
+                        .eq(SysUser::getRole, Constants.ROLE_STUDENT)
+                        .eq(SysUser::getClassId, classId)
+                        .orderByDesc(SysUser::getClassJoinTime)
+                        .orderByDesc(SysUser::getCreateTime))
+                .stream()
+                .map(student -> new ClassMemberVO(
+                        student.getId(),
+                        student.getUsername(),
+                        student.getRealName(),
+                        student.getRole(),
+                        student.getPhone(),
+                        student.getEmail(),
+                        student.getClassJoinTime()
+                ))
+                .toList();
     }
 
     private ClassInfo requireClass(Long id) {
@@ -197,16 +182,16 @@ public class AdminClassServiceImpl implements AdminClassService {
         return user;
     }
 
-    private void requireStudent(Long studentId) {
+    private SysUser requireStudent(Long studentId) {
         SysUser user = sysUserMapper.selectById(studentId);
         if (user == null || !Constants.ROLE_STUDENT.equals(user.getRole())) {
             throw new BusinessException("学生不存在或角色不正确");
         }
+        return user;
     }
 
     private void validateClassCanDelete(Long classId) {
-        Long memberCount = classMemberMapper.selectCount(
-                new LambdaQueryWrapper<ClassMember>().eq(ClassMember::getClassId, classId));
+        Long memberCount = countStudentsInClass(classId);
         Long assignmentCount = assignmentMapper.selectCount(
                 new LambdaQueryWrapper<Assignment>().eq(Assignment::getClassId, classId));
         Long paperCount = paperMapper.selectCount(
@@ -216,6 +201,12 @@ public class AdminClassServiceImpl implements AdminClassService {
                 || (paperCount != null && paperCount > 0)) {
             throw new BusinessException(Constants.BAD_REQUEST_CODE, "该班级已存在学生、作业或试卷记录，不能删除");
         }
+    }
+
+    private Long countStudentsInClass(Long classId) {
+        return sysUserMapper.selectCount(new LambdaQueryWrapper<SysUser>()
+                .eq(SysUser::getRole, Constants.ROLE_STUDENT)
+                .eq(SysUser::getClassId, classId));
     }
 
     private AdminClassVO toClassVO(ClassInfo classInfo, SysUser teacher, Long studentCount) {

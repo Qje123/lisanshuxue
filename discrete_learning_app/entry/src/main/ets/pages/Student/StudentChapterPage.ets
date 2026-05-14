@@ -1,7 +1,12 @@
 import router from '@ohos.router';
 import promptAction from '@ohos.promptAction';
 import { RequestUtil } from '../../utils/RequestUtil';
-import { ApiResult, ChapterItem } from '../../models/Types';
+import { ApiResult, ChapterItem, ChapterResourceItem } from '../../models/Types';
+
+interface StudentCourseVideoItem extends ChapterResourceItem {
+  chapterTitle?: string;
+  chapterSortNo?: number;
+}
 
 @Entry
 @Component
@@ -11,6 +16,10 @@ struct StudentChapterPage {
   @State expandedChapterId: string = '';
 
   async aboutToAppear(): Promise<void> {
+    await this.loadChapters();
+  }
+
+  async onPageShow(): Promise<void> {
     await this.loadChapters();
   }
 
@@ -41,7 +50,7 @@ struct StudentChapterPage {
 
   openDetail(id: string): void {
     if (id.length === 0) {
-      promptAction.showToast({ message: '章节主键缺失，请刷新后重试' });
+      promptAction.showToast({ message: '绔犺妭涓婚敭缂哄け锛岃鍒锋柊鍚庨噸璇? });
       return;
     }
     router.pushUrl({
@@ -52,31 +61,127 @@ struct StudentChapterPage {
     });
   }
 
-  openVideoPage(item: ChapterItem): void {
-    if (!item.videoUrl || item.videoUrl.length === 0) {
-      promptAction.showToast({ message: '当前章节暂无视频链接' });
+  openVideoPage(item: ChapterItem, resource: ChapterResourceItem): void {
+    if (!resource.resourceUrl || resource.resourceUrl.length === 0) {
+      promptAction.showToast({ message: '褰撳墠绔犺妭鏆傛棤瑙嗛閾炬帴' });
       return;
     }
+    const resources = this.getAllCourseVideoResources();
+    let currentIndex = resources.findIndex((target: StudentCourseVideoItem) => {
+      return target.resourceUrl === resource.resourceUrl && target.chapterId === item.id;
+    });
+    currentIndex = currentIndex < 0 ? 0 : currentIndex;
     router.pushUrl({
       url: 'pages/Student/StudentChapterVideoPage',
       params: {
-        videoTitle: item.videoTitle && item.videoTitle.length > 0 ? item.videoTitle : item.title,
-        videoUrl: item.videoUrl,
-        videoDesc: item.videoDesc ? item.videoDesc : ''
+        videoTitle: resource.title && resource.title.length > 0 ? resource.title : item.title,
+        videoUrl: resource.resourceUrl,
+        videoDesc: resource.resourceDesc ? resource.resourceDesc : '',
+        chapterTitle: item.title,
+        resourcesJson: JSON.stringify(resources),
+        currentIndex: currentIndex
       }
     });
   }
 
-  getChapterOrderText(item: ChapterItem): string {
-    const sortNo = item.sortNo ? item.sortNo : 0;
-    return sortNo > 0 ? `第${sortNo}章` : '章节';
+  getAllCourseVideoResources(): StudentCourseVideoItem[] {
+    let resources: StudentCourseVideoItem[] = [];
+    for (let i = 0; i < this.chapterList.length; i++) {
+      const chapter = this.chapterList[i];
+      const chapterResources = this.getChapterResources(chapter);
+      for (let j = 0; j < chapterResources.length; j++) {
+        const resource = chapterResources[j];
+        const resourceType = resource.resourceType ? resource.resourceType.trim().toUpperCase() : 'VIDEO';
+        if (resource.resourceUrl && resource.resourceUrl.length > 0 && resourceType === 'VIDEO') {
+          resources.push({
+            id: resource.id,
+            chapterId: chapter.id,
+            chapterTitle: chapter.title,
+            chapterSortNo: chapter.sortNo,
+            resourceType: 'VIDEO',
+            title: resource.title,
+            resourceUrl: resource.resourceUrl,
+            resourceDesc: resource.resourceDesc,
+            sortNo: resource.sortNo ? resource.sortNo : j + 1,
+            currentSeconds: resource.currentSeconds,
+            durationSeconds: resource.durationSeconds,
+            progressPercent: resource.progressPercent,
+            progressStatus: resource.progressStatus
+          });
+        }
+      }
+    }
+    return resources;
   }
 
-  getVideoTitle(item: ChapterItem): string {
-    if (item.videoTitle && item.videoTitle.length > 0) {
-      return item.videoTitle;
+  getChapterOrderText(item: ChapterItem): string {
+    const sortNo = item.sortNo ? item.sortNo : 0;
+    return sortNo > 0 ? `绗?{sortNo}绔燻 : '绔犺妭';
+  }
+
+  getChapterResources(item: ChapterItem): ChapterResourceItem[] {
+    if (item.resources && item.resources.length > 0) {
+      return item.resources;
     }
-    return `${item.title}讲解视频`;
+    return [];
+  }
+
+  getVideoTitle(item: ChapterItem, resource: ChapterResourceItem, index: number): string {
+    if (resource.title && resource.title.length > 0) {
+      return resource.title;
+    }
+    return `${item.title} 瑙嗛${index + 1}`;
+  }
+
+  getChapterProgressPercent(item: ChapterItem): number {
+    const resources = this.getChapterResources(item).filter((resource: ChapterResourceItem) => {
+      const resourceType = resource.resourceType ? resource.resourceType.trim().toUpperCase() : 'VIDEO';
+      return resourceType === 'VIDEO';
+    });
+    if (resources.length === 0) {
+      return 0;
+    }
+    let totalPercent = 0;
+    for (let i = 0; i < resources.length; i++) {
+      totalPercent += resources[i].progressPercent ? Number(resources[i].progressPercent) : 0;
+    }
+    return Math.round(totalPercent / resources.length);
+  }
+
+  getChapterProgressText(item: ChapterItem): string {
+    const resources = this.getChapterResources(item).filter((resource: ChapterResourceItem) => {
+      const resourceType = resource.resourceType ? resource.resourceType.trim().toUpperCase() : 'VIDEO';
+      return resourceType === 'VIDEO';
+    });
+    if (resources.length === 0) {
+      return '鏆傛棤瑙嗛杩涘害';
+    }
+    let finishedCount = 0;
+    for (let i = 0; i < resources.length; i++) {
+      const percent = resources[i].progressPercent ? Number(resources[i].progressPercent) : 0;
+      if (resources[i].progressStatus === 'FINISHED' || percent >= 90) {
+        finishedCount++;
+      }
+    }
+    return `${finishedCount}/${resources.length} 涓棰?路 ${this.getChapterProgressPercent(item)}%`;
+  }
+
+  getResourceProgressText(resource: ChapterResourceItem): string {
+    const percent = resource.progressPercent ? Number(resource.progressPercent) : 0;
+    if (resource.progressStatus === 'FINISHED' || percent >= 90) {
+      return '宸插畬鎴?;
+    }
+    if (resource.currentSeconds && Number(resource.currentSeconds) > 0) {
+      return `涓婃瀛﹀埌 ${this.formatDuration(Number(resource.currentSeconds))}`;
+    }
+    return '鏈紑濮?;
+  }
+
+  formatDuration(seconds: number): string {
+    const safeSeconds = Math.max(0, Math.floor(seconds));
+    const minute = Math.floor(safeSeconds / 60);
+    const second = safeSeconds % 60;
+    return `${minute}:${second < 10 ? '0' : ''}${second}`;
   }
 
   @Builder CourseItemTag(label: string, bgColor: string, textColor: string) {
@@ -88,19 +193,30 @@ struct StudentChapterPage {
       .borderRadius(6)
   }
 
-  @Builder CourseResourceRow(label: string, title: string, onTap: () => void) {
+  @Builder CourseResourceRow(label: string, title: string, onTap: () => void, progressText: string) {
     Row() {
-      if (label === '正文') {
-        this.CourseItemTag('正文', '#EEF2FF', '#5B6EF5')
+      if (label === '姝ｆ枃') {
+        this.CourseItemTag('姝ｆ枃', '#EEF2FF', '#5B6EF5')
       } else {
-        this.CourseItemTag('视频', '#E8F7EF', '#1E9E61')
+        this.CourseItemTag('瑙嗛', '#E8F7EF', '#1E9E61')
       }
 
-      Text(title)
-        .fontSize(16)
-        .fontColor('#2B2F36')
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
+      Column() {
+        Text(title)
+          .fontSize(16)
+          .fontColor('#2B2F36')
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .width('100%')
+
+        if (progressText.length > 0) {
+          Text(progressText)
+            .fontSize(12)
+            .fontColor('#8A93A6')
+            .margin({ top: 4 })
+            .width('100%')
+        }
+      }
         .layoutWeight(1)
         .margin({ left: 10, right: 12 })
 
@@ -132,7 +248,7 @@ struct StudentChapterPage {
             .objectFit(ImageFit.Contain)
             .margin({ right: 10 })
 
-          Text('章节学习')
+          Text('绔犺妭瀛︿範')
             .fontSize(20)
             .fontWeight(FontWeight.Bold)
             .fontColor('#1F2430')
@@ -155,7 +271,7 @@ struct StudentChapterPage {
             .width(40)
             .height(40)
             .color('#1E88E5')
-          Text('加载中...')
+          Text('鍔犺浇涓?..')
             .fontSize(14)
             .fontColor('#999999')
             .margin({ top: 10 })
@@ -166,7 +282,7 @@ struct StudentChapterPage {
         .alignItems(HorizontalAlign.Center)
       } else if (this.chapterList.length === 0) {
         Column() {
-          Text('暂无章节数据')
+          Text('鏆傛棤绔犺妭鏁版嵁')
             .fontSize(16)
             .fontColor('#999999')
         }
@@ -205,16 +321,47 @@ struct StudentChapterPage {
                   this.toggleChapter(item.id);
                 })
 
+                Row() {
+                  Text(this.getChapterProgressText(item))
+                    .fontSize(13)
+                    .fontColor('#4B5563')
+                    .layoutWeight(1)
+
+                  Text(this.getChapterProgressPercent(item) >= 90 ? '宸插畬鎴? : '瀛︿範涓?)
+                    .fontSize(12)
+                    .fontColor(this.getChapterProgressPercent(item) >= 90 ? '#1E9E61' : '#5B6EF5')
+                }
+                .width('100%')
+                .margin({ top: 14 })
+                .alignItems(VerticalAlign.Center)
+
+                Stack({ alignContent: Alignment.TopStart }) {
+                  Row()
+                    .height(6)
+                    .width('100%')
+                    .backgroundColor('#DCEFE1')
+                    .borderRadius(999)
+
+                  Row()
+                    .height(6)
+                    .width(`${this.getChapterProgressPercent(item)}%`)
+                    .backgroundColor('#58C889')
+                    .borderRadius(999)
+                }
+                .width('100%')
+                .height(6)
+                .margin({ top: 8 })
+
                 if (this.expandedChapterId === item.id) {
                   Column() {
-                    this.CourseResourceRow('正文', item.title, () => {
+                    this.CourseResourceRow('姝ｆ枃', item.title, () => {
                       this.openDetail(item.id);
+                    }, '')
+                    ForEach(this.getChapterResources(item), (resource: ChapterResourceItem, resourceIndex?: number) => {
+                      this.CourseResourceRow('瑙嗛', this.getVideoTitle(item, resource, resourceIndex ? resourceIndex : 0), () => {
+                        this.openVideoPage(item, resource);
+                      }, this.getResourceProgressText(resource))
                     })
-                    if (item.videoUrl && item.videoUrl.length > 0) {
-                      this.CourseResourceRow('视频', this.getVideoTitle(item), () => {
-                        this.openVideoPage(item);
-                      })
-                    }
                   }
                   .width('100%')
                   .margin({ top: 16 })

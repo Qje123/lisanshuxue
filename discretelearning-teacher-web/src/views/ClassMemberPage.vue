@@ -26,6 +26,25 @@
         <el-button type="primary" plain @click="openAddDialog">新增</el-button>
       </div>
 
+      <div class="learning-summary">
+        <div class="summary-item">
+          <span>平均视频进度</span>
+          <strong>{{ classProgress?.averageProgress ?? 0 }}%</strong>
+        </div>
+        <div class="summary-item">
+          <span>已完成学生</span>
+          <strong>{{ classProgress?.finishedStudentCount ?? 0 }}/{{ classProgress?.studentCount ?? members.length }}</strong>
+        </div>
+        <div class="summary-item">
+          <span>低进度学生</span>
+          <strong>{{ classProgress?.lowProgressStudentCount ?? 0 }}</strong>
+        </div>
+        <div class="summary-item">
+          <span>课程视频</span>
+          <strong>{{ classProgress?.totalVideoCount ?? 0 }}</strong>
+        </div>
+      </div>
+
       <el-table v-loading="loading" :data="pagedMembers" border>
         <el-table-column label="编号" width="80" align="center">
           <template #default="{ $index }">
@@ -36,18 +55,37 @@
         <el-table-column prop="realName" label="姓名" min-width="120" />
         <el-table-column prop="phone" label="手机号" min-width="140" />
         <el-table-column prop="email" label="邮箱" min-width="220" />
+        <el-table-column label="视频进度" min-width="190">
+          <template #default="{ row }">
+            <div class="progress-cell">
+              <el-progress :percentage="row.progressPercent ?? 0" :stroke-width="8" />
+              <span>{{ row.finishedVideoCount ?? 0 }}/{{ row.totalVideoCount ?? 0 }} 个视频</span>
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column label="已完成章节" min-width="120" align="center">
+          <template #default="{ row }">
+            {{ row.finishedChapterCount ?? 0 }}/{{ row.totalChapterCount ?? 0 }}
+          </template>
+        </el-table-column>
+        <el-table-column label="最近学习" min-width="180">
+          <template #default="{ row }">
+            {{ formatDateTime(row.lastStudyTime) || '-' }}
+          </template>
+        </el-table-column>
         <el-table-column label="加入时间" min-width="180">
           <template #default="{ row }">
             {{ formatDateTime(row.joinTime) }}
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="160" fixed="right">
+        <el-table-column label="操作" width="220" fixed="right">
           <template #default="{ row }">
             <el-popconfirm title="确认移除该学生吗？" @confirm="handleRemove(row)">
               <template #reference>
                 <el-button link type="danger" :loading="removingStudentId === row.studentId">移除</el-button>
               </template>
             </el-popconfirm>
+            <el-button link type="primary" @click="openProgressDialog(row)">学习进度</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -117,6 +155,54 @@
         />
       </div>
     </el-dialog>
+
+    <el-dialog
+      v-model="progressDialogVisible"
+      :title="`${selectedProgress?.realName || ''} 学习进度`"
+      width="860px"
+    >
+      <div v-if="selectedProgress" class="student-progress-detail">
+        <div class="learning-summary detail-summary">
+          <div class="summary-item">
+            <span>整体进度</span>
+            <strong>{{ selectedProgress.overallProgress }}%</strong>
+          </div>
+          <div class="summary-item">
+            <span>完成章节</span>
+            <strong>{{ selectedProgress.finishedChapterCount }}/{{ selectedProgress.totalChapterCount }}</strong>
+          </div>
+          <div class="summary-item">
+            <span>完成视频</span>
+            <strong>{{ selectedProgress.finishedVideoCount }}/{{ selectedProgress.totalVideoCount }}</strong>
+          </div>
+          <div class="summary-item">
+            <span>最近学习</span>
+            <strong>{{ formatDateTime(selectedProgress.lastStudyTime) || '-' }}</strong>
+          </div>
+        </div>
+
+        <el-table :data="selectedProgress.chapters" border>
+          <el-table-column prop="title" label="章节" min-width="180" />
+          <el-table-column label="章节进度" min-width="180">
+            <template #default="{ row }">
+              <el-progress :percentage="row.progressPercent" :stroke-width="8" />
+            </template>
+          </el-table-column>
+          <el-table-column label="视频完成" width="110" align="center">
+            <template #default="{ row }">
+              {{ row.finishedVideoCount }}/{{ row.totalVideoCount }}
+            </template>
+          </el-table-column>
+          <el-table-column label="状态" width="100" align="center">
+            <template #default="{ row }">
+              <el-tag :type="getProgressTagType(row.progressPercent)" effect="light">
+                {{ getProgressStatusText(row.progressPercent) }}
+              </el-tag>
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
@@ -127,7 +213,13 @@ import { ElMessage } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'
 import request from '../utils/request'
 import type { ApiResponse } from '../types/auth'
-import type { TeacherClassItem, TeacherClassMemberItem } from '../types/class'
+import type {
+  TeacherClassItem,
+  TeacherClassLearningProgressItem,
+  TeacherClassMemberItem,
+  TeacherStudentLearningProgressItem,
+  TeacherStudentLearningSummaryItem,
+} from '../types/class'
 import { formatDateTime } from '../utils/format'
 
 interface RawTeacherClassItem {
@@ -177,6 +269,9 @@ const studentLoading = ref(false)
 const studentPage = ref(1)
 const studentSize = ref(10)
 const studentTotal = ref(0)
+const classProgress = ref<TeacherClassLearningProgressItem | null>(null)
+const progressDialogVisible = ref(false)
+const selectedProgress = ref<TeacherStudentLearningProgressItem | null>(null)
 
 const classId = computed(() => String(route.params.id ?? ''))
 const className = computed(() => {
@@ -226,6 +321,28 @@ function normalizeMember(item: RawTeacherClassMemberItem): TeacherClassMemberIte
   }
 }
 
+function mergeMemberProgress(
+  memberList: TeacherClassMemberItem[],
+  progressList: TeacherStudentLearningSummaryItem[],
+): TeacherClassMemberItem[] {
+  const progressMap = new Map(progressList.map((item) => [String(item.studentId), item]))
+  return memberList.map((member) => {
+    const progress = progressMap.get(member.studentId)
+    if (!progress) {
+      return member
+    }
+    return {
+      ...member,
+      progressPercent: Number(progress.progressPercent ?? 0),
+      finishedChapterCount: Number(progress.finishedChapterCount ?? 0),
+      totalChapterCount: Number(progress.totalChapterCount ?? 0),
+      finishedVideoCount: Number(progress.finishedVideoCount ?? 0),
+      totalVideoCount: Number(progress.totalVideoCount ?? 0),
+      lastStudyTime: progress.lastStudyTime ?? '',
+    }
+  })
+}
+
 function normalizeStudent(item: RawStudentItem): TeacherClassMemberItem {
   return {
     studentId: String(item.id),
@@ -244,10 +361,17 @@ async function loadClassDetail(): Promise<void> {
 }
 
 async function loadMembers(): Promise<void> {
-  const response = await request.get<never, ApiResponse<RawTeacherClassMemberItem[]>>(
-    `/api/teacher/classes/${classId.value}/members`,
-  )
-  members.value = Array.isArray(response.data) ? response.data.map(normalizeMember) : []
+  const [memberResponse, progressResponse] = await Promise.all([
+    request.get<never, ApiResponse<RawTeacherClassMemberItem[]>>(
+      `/api/teacher/classes/${classId.value}/members`,
+    ),
+    request.get<never, ApiResponse<TeacherClassLearningProgressItem>>(
+      `/api/teacher/classes/${classId.value}/learning-progress`,
+    ),
+  ])
+  classProgress.value = progressResponse.data ?? null
+  const normalizedMembers = Array.isArray(memberResponse.data) ? memberResponse.data.map(normalizeMember) : []
+  members.value = mergeMemberProgress(normalizedMembers, classProgress.value?.students ?? [])
   if ((page.value - 1) * size.value >= members.value.length && page.value > 1) {
     page.value = Math.max(1, Math.ceil(members.value.length / size.value))
   }
@@ -287,6 +411,7 @@ async function loadPageData(): Promise<void> {
     await Promise.all([loadClassDetail(), loadMembers()])
   } catch (_error) {
     members.value = []
+    classProgress.value = null
   } finally {
     loading.value = false
   }
@@ -330,6 +455,39 @@ async function handleAddStudent(row: TeacherClassMemberItem): Promise<void> {
   } finally {
     addingStudentId.value = ''
   }
+}
+
+async function openProgressDialog(row: TeacherClassMemberItem): Promise<void> {
+  progressDialogVisible.value = true
+  selectedProgress.value = null
+  try {
+    const response = await request.get<never, ApiResponse<TeacherStudentLearningProgressItem>>(
+      `/api/teacher/classes/students/${row.studentId}/learning-progress`,
+    )
+    selectedProgress.value = response.data
+  } catch (_error) {
+    progressDialogVisible.value = false
+  }
+}
+
+function getProgressStatusText(percent: number): string {
+  if (percent >= 90) {
+    return '已完成'
+  }
+  if (percent > 0) {
+    return '学习中'
+  }
+  return '未开始'
+}
+
+function getProgressTagType(percent: number): 'success' | 'warning' | 'info' {
+  if (percent >= 90) {
+    return 'success'
+  }
+  if (percent > 0) {
+    return 'warning'
+  }
+  return 'info'
 }
 
 function handleSearch(): void {
@@ -446,5 +604,54 @@ onMounted(() => {
   display: flex;
   justify-content: flex-end;
   margin-top: 20px;
+}
+
+.learning-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.summary-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #f9fafb;
+}
+
+.summary-item span {
+  color: #6b7280;
+  font-size: 13px;
+}
+
+.summary-item strong {
+  color: #1f2937;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.progress-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.progress-cell span {
+  color: #6b7280;
+  font-size: 12px;
+}
+
+.detail-summary {
+  margin-bottom: 18px;
+}
+
+@media (max-width: 1200px) {
+  .learning-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 </style>

@@ -14,6 +14,9 @@
       <el-header class="layout-header">
         <div class="header-title">{{ currentTitle }}</div>
         <div class="header-right">
+          <el-avatar :size="34" :src="authStore.user?.avatarUrl">
+            {{ avatarFallback }}
+          </el-avatar>
           <span class="welcome-text">你好，{{ authStore.displayName }}</span>
           <el-button type="danger" plain class="header-logout-btn" @click="handleLogout">退出登录</el-button>
         </div>
@@ -89,6 +92,7 @@ const activeMenu = computed(() => {
   return path
 })
 const currentTitle = computed(() => String(route.meta.title ?? '教师后台'))
+const avatarFallback = computed(() => authStore.displayName.slice(0, 1))
 
 async function handleLogout(): Promise<void> {
   await ElMessageBox.confirm('确认退出当前教师账号吗？', '退出登录', {

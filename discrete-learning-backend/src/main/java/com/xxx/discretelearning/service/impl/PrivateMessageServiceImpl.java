@@ -50,7 +50,7 @@ public class PrivateMessageServiceImpl implements PrivateMessageService {
                 .filter(user -> matchKeyword(user, normalizedKeyword))
                 .sorted(Comparator.comparing(SysUser::getRole)
                         .thenComparing(this::resolveDisplayName))
-                .map(user -> new MessageContactVO(user.getId(), user.getUsername(), user.getRealName(), user.getRole()))
+                .map(user -> new MessageContactVO(user.getId(), user.getUsername(), resolveDisplayName(user), user.getRole(), user.getAvatarUrl()))
                 .toList();
     }
 
@@ -111,10 +111,12 @@ public class PrivateMessageServiceImpl implements PrivateMessageService {
         return new MessageDetailVO(
                 message.getId(),
                 message.getSenderId(),
-                resolveRealName(sender),
+                resolveDisplayName(sender),
+                resolveAvatarUrl(sender),
                 sender == null ? null : sender.getRole(),
                 message.getReceiverId(),
-                resolveRealName(receiver),
+                resolveDisplayName(receiver),
+                resolveAvatarUrl(receiver),
                 receiver == null ? null : receiver.getRole(),
                 message.getTitle(),
                 message.getContent(),
@@ -173,7 +175,8 @@ public class PrivateMessageServiceImpl implements PrivateMessageService {
         String normalized = keyword.toLowerCase(Locale.ROOT);
         String username = user.getUsername() == null ? "" : user.getUsername().toLowerCase(Locale.ROOT);
         String realName = user.getRealName() == null ? "" : user.getRealName().toLowerCase(Locale.ROOT);
-        return username.contains(normalized) || realName.contains(normalized);
+        String nickname = user.getNickname() == null ? "" : user.getNickname().toLowerCase(Locale.ROOT);
+        return username.contains(normalized) || realName.contains(normalized) || nickname.contains(normalized);
     }
 
     private List<MessageListVO> buildMessageList(List<PrivateMessage> messages) {
@@ -189,9 +192,11 @@ public class PrivateMessageServiceImpl implements PrivateMessageService {
                 .map(message -> new MessageListVO(
                         message.getId(),
                         message.getSenderId(),
-                        resolveRealName(userMap.get(message.getSenderId())),
+                    resolveDisplayName(userMap.get(message.getSenderId())),
+                        resolveAvatarUrl(userMap.get(message.getSenderId())),
                         message.getReceiverId(),
-                        resolveRealName(userMap.get(message.getReceiverId())),
+                    resolveDisplayName(userMap.get(message.getReceiverId())),
+                        resolveAvatarUrl(userMap.get(message.getReceiverId())),
                         message.getTitle(),
                         buildSummary(message.getContent()),
                         message.getSendTime(),
@@ -214,13 +219,16 @@ public class PrivateMessageServiceImpl implements PrivateMessageService {
         throw new BusinessException(Constants.FORBIDDEN_CODE, "无权查看该私信");
     }
 
-    private String resolveRealName(SysUser user) {
-        return user == null ? null : user.getRealName();
+    private String resolveAvatarUrl(SysUser user) {
+        return user == null ? null : user.getAvatarUrl();
     }
 
     private String resolveDisplayName(SysUser user) {
         if (user == null) {
             return "";
+        }
+        if (user.getNickname() != null && !user.getNickname().isBlank()) {
+            return user.getNickname();
         }
         if (user.getRealName() != null && !user.getRealName().isBlank()) {
             return user.getRealName();

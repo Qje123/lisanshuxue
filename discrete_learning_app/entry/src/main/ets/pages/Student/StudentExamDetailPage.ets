@@ -85,12 +85,21 @@ struct StudentExamDetailPage {
   }
 
   getQuestionTypeText(value: string): string {
-    return value === 'JUDGE' ? '判断题' : '单选题';
+    if (value === 'JUDGE') {
+      return '判断题';
+    }
+    if (value === 'BLANK') {
+      return '填空题';
+    }
+    return '单选题';
   }
 
   getAnswerText(value: string | undefined, questionType: string): string {
     if (!value || value.length === 0) {
       return '未作答';
+    }
+    if (questionType === 'BLANK') {
+      return value;
     }
     if (questionType === 'JUDGE') {
       return value === 'A' ? 'A（正确）' : 'B（错误）';
@@ -347,7 +356,20 @@ struct StudentExamDetailPage {
 
                   // 答题结果区（选项展示）
                   Column() {
-                    if (item.questionType === 'SINGLE') {
+                    if (item.questionType === 'BLANK') {
+                      Column() {
+                        Text(`你的答案：${this.getAnswerText(item.studentAnswer, item.questionType)}`)
+                          .fontSize(14)
+                          .fontColor(this.isAnswerCorrect(item) ? '#2E9B57' : '#D95C5C')
+                          .width('100%')
+                          .margin({ bottom: 8 })
+                        Text(`正确答案：${this.getAnswerText(item.correctAnswer, item.questionType)}`)
+                          .fontSize(14)
+                          .fontColor('#2E9B57')
+                          .width('100%')
+                      }
+                      .width('100%')
+                    } else if (item.questionType === 'SINGLE') {
                       if (item.optionA) {
                         this.OptionItem('A', item.optionA, item.studentAnswer, item.correctAnswer)
                       }

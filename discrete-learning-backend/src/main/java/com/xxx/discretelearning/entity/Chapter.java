@@ -25,15 +25,6 @@ public class Chapter {
     @TableField("teacher_id")
     private Long teacherId;
 
-    @TableField("video_title")
-    private String videoTitle;
-
-    @TableField("video_url")
-    private String videoUrl;
-
-    @TableField("video_desc")
-    private String videoDesc;
-
     @TableField("create_time")
     private LocalDateTime createTime;
 

@@ -7,8 +7,11 @@ import com.xxx.discretelearning.common.exception.BusinessException;
 import com.xxx.discretelearning.dto.AdminClassCreateRequest;
 import com.xxx.discretelearning.dto.AdminClassUpdateRequest;
 import com.xxx.discretelearning.service.AdminClassService;
+import com.xxx.discretelearning.service.TeacherLearningProgressService;
 import com.xxx.discretelearning.vo.AdminClassVO;
 import com.xxx.discretelearning.vo.ClassMemberVO;
+import com.xxx.discretelearning.vo.TeacherClassLearningProgressVO;
+import com.xxx.discretelearning.vo.TeacherStudentLearningProgressVO;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -28,9 +31,12 @@ import java.util.List;
 public class AdminClassController {
 
     private final AdminClassService adminClassService;
+    private final TeacherLearningProgressService teacherLearningProgressService;
 
-    public AdminClassController(AdminClassService adminClassService) {
+    public AdminClassController(AdminClassService adminClassService,
+                                TeacherLearningProgressService teacherLearningProgressService) {
         this.adminClassService = adminClassService;
+        this.teacherLearningProgressService = teacherLearningProgressService;
     }
 
     @PostMapping
@@ -93,6 +99,20 @@ public class AdminClassController {
     public Result<List<ClassMemberVO>> members(@PathVariable Long classId, HttpServletRequest httpServletRequest) {
         Long teacherId = requireTeacherId(httpServletRequest);
         return Result.success(adminClassService.members(teacherId, classId));
+    }
+
+    @GetMapping("/{classId}/learning-progress")
+    public Result<TeacherClassLearningProgressVO> classLearningProgress(@PathVariable Long classId,
+                                                                       HttpServletRequest httpServletRequest) {
+        Long teacherId = requireTeacherId(httpServletRequest);
+        return Result.success(teacherLearningProgressService.getClassProgress(teacherId, classId));
+    }
+
+    @GetMapping("/students/{studentId}/learning-progress")
+    public Result<TeacherStudentLearningProgressVO> studentLearningProgress(@PathVariable Long studentId,
+                                                                           HttpServletRequest httpServletRequest) {
+        Long teacherId = requireTeacherId(httpServletRequest);
+        return Result.success(teacherLearningProgressService.getStudentProgress(teacherId, studentId));
     }
 
     private Long requireTeacherId(HttpServletRequest request) {

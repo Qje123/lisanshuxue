@@ -53,7 +53,8 @@ struct MessageSessionPage {
         item.contentSummary ? item.contentSummary : item.title,
         item.sendTime,
         item.isRead === 1 ? 0 : 1,
-        item.id
+        item.id,
+        contact && contact.avatarUrl ? contact.avatarUrl : (item.senderAvatarUrl ? item.senderAvatarUrl : '')
       );
     }
     for (let i = 0; i < outbox.length; i++) {
@@ -67,7 +68,8 @@ struct MessageSessionPage {
         item.contentSummary ? item.contentSummary : item.title,
         item.sendTime,
         0,
-        item.id
+        item.id,
+        contact && contact.avatarUrl ? contact.avatarUrl : (item.receiverAvatarUrl ? item.receiverAvatarUrl : '')
       );
     }
     sessions.sort((left: MessageSessionItem, right: MessageSessionItem) => {
@@ -84,7 +86,8 @@ struct MessageSessionPage {
     lastMessage: string,
     lastTime: string | undefined,
     unreadIncrement: number,
-    messageId: string
+    messageId: string,
+    counterpartAvatarUrl: string
   ): void {
     let targetIndex: number = -1;
     for (let i = 0; i < sessions.length; i++) {
@@ -98,6 +101,7 @@ struct MessageSessionPage {
         counterpartId: counterpartId,
         counterpartName: counterpartName,
         counterpartRole: counterpartRole,
+        counterpartAvatarUrl: counterpartAvatarUrl,
         lastMessage: lastMessage,
         lastTime: lastTime,
         unreadCount: unreadIncrement,
@@ -112,6 +116,7 @@ struct MessageSessionPage {
     if (this.toTimestamp(lastTime) >= this.toTimestamp(target.lastTime)) {
       target.counterpartName = counterpartName;
       target.counterpartRole = counterpartRole;
+      target.counterpartAvatarUrl = counterpartAvatarUrl;
       target.lastMessage = lastMessage;
       target.lastTime = lastTime;
     }
@@ -202,7 +207,8 @@ struct MessageSessionPage {
       params: {
         counterpartId: item.counterpartId,
         counterpartName: item.counterpartName,
-        counterpartRole: item.counterpartRole
+        counterpartRole: item.counterpartRole,
+        counterpartAvatarUrl: item.counterpartAvatarUrl ? item.counterpartAvatarUrl : ''
       }
     });
   }
@@ -233,15 +239,20 @@ struct MessageSessionPage {
   build() {
     Column() {
       Row() {
-        
+        Blank()
+          .width(78)
+
         Text('私信')
           .fontSize(20)
           .fontWeight(FontWeight.Bold)
           .fontColor('#333333')
-        Blank()
+          .layoutWeight(1)
+          .textAlign(TextAlign.Center)
+
         Button('新聊天')
           .fontSize(14)
           .height(32)
+          .width(78)
           .padding({ left: 14, right: 14 })
           .backgroundColor('#5C6BC0')
           .fontColor(Color.White)
@@ -275,6 +286,7 @@ struct MessageSessionPage {
           Text('暂无私信会话')
             .fontSize(16)
             .fontColor('#999999')
+            .textAlign(TextAlign.Center)
             .margin({ bottom: 12 })
           Button('选择联系人')
             .height(40)
@@ -294,22 +306,32 @@ struct MessageSessionPage {
           ForEach(this.sessionList, (item: MessageSessionItem, index?: number) => {
             ListItem() {
               Row() {
-                Stack({ alignContent: Alignment.Center }) {
-                  Circle()
-                    .width(52)
-                    .height(52)
-                    .fill('#EAF1FF')
-                  Text(this.getAvatarText(item.counterpartName))
-                    .fontSize(20)
-                    .fontWeight(FontWeight.Bold)
-                    .fontColor('#4E7CFF')
+                Row() {
+                  if (item.counterpartAvatarUrl && item.counterpartAvatarUrl.length > 0) {
+                    Image(item.counterpartAvatarUrl ? item.counterpartAvatarUrl : '')
+                      .width(58)
+                      .height(58)
+                      .borderRadius(29)
+                      .objectFit(ImageFit.Cover)
+                  } else {
+                    Stack({ alignContent: Alignment.Center }) {
+                      Circle()
+                        .width(58)
+                        .height(58)
+                        .fill('#EAF1FF')
+                      Text(this.getAvatarText(item.counterpartName))
+                        .fontSize(22)
+                        .fontWeight(FontWeight.Bold)
+                        .fontColor('#4E7CFF')
+                    }
+                  }
                 }
-                .margin({ right: 14 })
+                .margin({ right: 16 })
 
                 Column() {
                   Row() {
-                    Text(item.counterpartName ? item.counterpartName : '未知用户')
-                      .fontSize(17)
+                      Text(item.counterpartName ? item.counterpartName : '未知用户')
+                      .fontSize(18)
                       .fontWeight(FontWeight.Bold)
                       .fontColor('#333333')
                       .maxLines(1)
@@ -330,7 +352,7 @@ struct MessageSessionPage {
                   .alignItems(VerticalAlign.Center)
 
                   Text(item.lastMessage ? item.lastMessage : '暂无消息')
-                    .fontSize(14)
+                    .fontSize(15)
                     .fontColor('#7A8396')
                     .width('100%')
                     .lineHeight(22)
@@ -357,10 +379,10 @@ struct MessageSessionPage {
                 .alignItems(HorizontalAlign.End)
               }
               .width('100%')
-              .padding({ left: 16, right: 16, top: 14, bottom: 14 })
-              .margin({ top: index ? 12 : 0 })
+              .padding({ left: 18, right: 18, top: 18, bottom: 18 })
+              .margin({ top: index ? 14 : 0 })
               .backgroundColor(Color.White)
-              .borderRadius(18)
+              .borderRadius(20)
               .shadow({ radius: 10, color: 'rgba(31,36,48,0.04)', offsetX: 0, offsetY: 3 })
               .onClick(() => {
                 this.openChat(item);
@@ -374,7 +396,7 @@ struct MessageSessionPage {
         }
         .width('100%')
         .layoutWeight(1)
-        .padding({ left: 15, right: 15, bottom: 20 })
+        .padding({ left: 16, right: 16, top: 12, bottom: 20 })
         .edgeEffect(EdgeEffect.None)
       }
     }

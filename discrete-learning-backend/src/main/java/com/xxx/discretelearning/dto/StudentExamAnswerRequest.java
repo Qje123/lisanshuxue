@@ -3,6 +3,8 @@ package com.xxx.discretelearning.dto;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
+import java.util.List;
+
 @Data
 public class StudentExamAnswerRequest {
 
@@ -10,4 +12,6 @@ public class StudentExamAnswerRequest {
     private Long questionId;
 
     private String studentAnswer;
+
+    private List<String> imageUrls;
 }

@@ -6,10 +6,8 @@ import com.xxx.discretelearning.common.exception.BusinessException;
 import com.xxx.discretelearning.dto.ForumPostCreateRequest;
 import com.xxx.discretelearning.dto.ForumReplyCreateRequest;
 import com.xxx.discretelearning.entity.ForumPost;
-import com.xxx.discretelearning.entity.ForumReply;
 import com.xxx.discretelearning.entity.SysUser;
 import com.xxx.discretelearning.mapper.ForumPostMapper;
-import com.xxx.discretelearning.mapper.ForumReplyMapper;
 import com.xxx.discretelearning.mapper.SysUserMapper;
 import com.xxx.discretelearning.service.ForumService;
 import com.xxx.discretelearning.vo.ForumPostDetailVO;
@@ -34,14 +32,11 @@ public class ForumServiceImpl implements ForumService {
     private static final Set<String> VALID_POST_TYPES = Set.of("STUDY", "HELP", "EXAM", "EXPERIENCE");
 
     private final ForumPostMapper forumPostMapper;
-    private final ForumReplyMapper forumReplyMapper;
     private final SysUserMapper sysUserMapper;
 
     public ForumServiceImpl(ForumPostMapper forumPostMapper,
-                            ForumReplyMapper forumReplyMapper,
                             SysUserMapper sysUserMapper) {
         this.forumPostMapper = forumPostMapper;
-        this.forumReplyMapper = forumReplyMapper;
         this.sysUserMapper = sysUserMapper;
     }
 
@@ -49,6 +44,7 @@ public class ForumServiceImpl implements ForumService {
     @Transactional(rollbackFor = Exception.class)
     public void createPost(Long userId, ForumPostCreateRequest request) {
         ForumPost forumPost = new ForumPost();
+        forumPost.setParentId(null);
         forumPost.setUserId(userId);
         forumPost.setTitle(request.getTitle().trim());
         forumPost.setPostType(normalizePostType(request.getPostType(), false));
@@ -63,6 +59,7 @@ public class ForumServiceImpl implements ForumService {
     public List<ForumPostListVO> listPosts(String postType) {
         String normalizedPostType = normalizePostType(postType, true);
         LambdaQueryWrapper<ForumPost> queryWrapper = new LambdaQueryWrapper<ForumPost>()
+                .isNull(ForumPost::getParentId)
                 .eq(ForumPost::getIsDeleted, NOT_DELETED);
         if (normalizedPostType != null) {
             queryWrapper.eq(ForumPost::getPostType, normalizedPostType);
@@ -84,6 +81,7 @@ public class ForumServiceImpl implements ForumService {
                         post.getPostType(),
                         buildContentSummary(post.getContent()),
                         resolveUserName(userMap.get(post.getUserId())),
+                        resolveAvatarUrl(userMap.get(post.getUserId())),
                         post.getCreateTime(),
                         replyCountMap.getOrDefault(post.getId(), 0)
                 ))
@@ -92,7 +90,7 @@ public class ForumServiceImpl implements ForumService {
 
     @Override
     public ForumPostDetailVO getPostDetail(Long postId) {
-        ForumPost post = requireVisiblePost(postId);
+        ForumPost post = requireVisibleRootPost(postId);
         SysUser user = sysUserMapper.selectById(post.getUserId());
         Integer replyCount = loadReplyCountMap(Set.of(postId)).getOrDefault(postId, 0);
         return new ForumPostDetailVO(
@@ -102,6 +100,7 @@ public class ForumServiceImpl implements ForumService {
                 post.getContent(),
                 post.getUserId(),
                 resolveUserName(user),
+                resolveAvatarUrl(user),
                 post.getCreateTime(),
                 post.getUpdateTime(),
                 replyCount
@@ -111,10 +110,7 @@ public class ForumServiceImpl implements ForumService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void deletePost(Long userId, String role, Long postId) {
-        ForumPost post = forumPostMapper.selectById(postId);
-        if (post == null || DELETED.equals(post.getIsDeleted())) {
-            throw new BusinessException("帖子不存在");
-        }
+        ForumPost post = requireVisibleRootPost(postId);
         validateDeletePermission(userId, role, post.getUserId());
         post.setIsDeleted(DELETED);
         post.setUpdateTime(LocalDateTime.now());
@@ -124,34 +120,38 @@ public class ForumServiceImpl implements ForumService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void createReply(Long userId, Long postId, ForumReplyCreateRequest request) {
-        requireVisiblePost(postId);
-        ForumReply forumReply = new ForumReply();
-        forumReply.setPostId(postId);
-        forumReply.setUserId(userId);
-        forumReply.setContent(request.getContent().trim());
-        forumReply.setCreateTime(LocalDateTime.now());
-        forumReply.setIsDeleted(NOT_DELETED);
-        forumReplyMapper.insert(forumReply);
+        ForumPost parentPost = requireVisibleRootPost(postId);
+        ForumPost reply = new ForumPost();
+        reply.setParentId(postId);
+        reply.setUserId(userId);
+        reply.setTitle(null);
+        reply.setPostType(parentPost.getPostType());
+        reply.setContent(request.getContent().trim());
+        reply.setCreateTime(LocalDateTime.now());
+        reply.setUpdateTime(LocalDateTime.now());
+        reply.setIsDeleted(NOT_DELETED);
+        forumPostMapper.insert(reply);
     }
 
     @Override
     public List<ForumReplyVO> listReplies(Long postId) {
-        requireVisiblePost(postId);
-        List<ForumReply> replies = forumReplyMapper.selectList(new LambdaQueryWrapper<ForumReply>()
-                .eq(ForumReply::getPostId, postId)
-                .eq(ForumReply::getIsDeleted, NOT_DELETED)
-                .orderByAsc(ForumReply::getCreateTime)
-                .orderByAsc(ForumReply::getId));
+        requireVisibleRootPost(postId);
+        List<ForumPost> replies = forumPostMapper.selectList(new LambdaQueryWrapper<ForumPost>()
+                .eq(ForumPost::getParentId, postId)
+                .eq(ForumPost::getIsDeleted, NOT_DELETED)
+                .orderByAsc(ForumPost::getCreateTime)
+                .orderByAsc(ForumPost::getId));
         if (replies.isEmpty()) {
             return List.of();
         }
-        Map<Long, SysUser> userMap = loadUserMap(replies.stream().map(ForumReply::getUserId).collect(Collectors.toSet()));
+        Map<Long, SysUser> userMap = loadUserMap(replies.stream().map(ForumPost::getUserId).collect(Collectors.toSet()));
         return replies.stream()
                 .map(reply -> new ForumReplyVO(
                         reply.getId(),
-                        reply.getPostId(),
+                        reply.getParentId(),
                         reply.getUserId(),
                         resolveUserName(userMap.get(reply.getUserId())),
+                        resolveAvatarUrl(userMap.get(reply.getUserId())),
                         reply.getContent(),
                         reply.getCreateTime()
                 ))
@@ -161,21 +161,27 @@ public class ForumServiceImpl implements ForumService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void deleteReply(Long userId, String role, Long replyId) {
-        ForumReply reply = forumReplyMapper.selectById(replyId);
-        if (reply == null || DELETED.equals(reply.getIsDeleted())) {
-            throw new BusinessException("回复不存在");
-        }
+        ForumPost reply = requireVisibleReply(replyId);
         validateDeletePermission(userId, role, reply.getUserId());
         reply.setIsDeleted(DELETED);
-        forumReplyMapper.updateById(reply);
+        reply.setUpdateTime(LocalDateTime.now());
+        forumPostMapper.updateById(reply);
     }
 
-    private ForumPost requireVisiblePost(Long postId) {
+    private ForumPost requireVisibleRootPost(Long postId) {
         ForumPost post = forumPostMapper.selectById(postId);
-        if (post == null || DELETED.equals(post.getIsDeleted())) {
+        if (post == null || post.getParentId() != null || DELETED.equals(post.getIsDeleted())) {
             throw new BusinessException("帖子不存在");
         }
         return post;
+    }
+
+    private ForumPost requireVisibleReply(Long replyId) {
+        ForumPost reply = forumPostMapper.selectById(replyId);
+        if (reply == null || reply.getParentId() == null || DELETED.equals(reply.getIsDeleted())) {
+            throw new BusinessException("回复不存在");
+        }
+        return reply;
     }
 
     private void validateDeletePermission(Long currentUserId, String role, Long contentOwnerId) {
@@ -198,18 +204,28 @@ public class ForumServiceImpl implements ForumService {
         if (postIds.isEmpty()) {
             return Map.of();
         }
-        return forumReplyMapper.selectList(new LambdaQueryWrapper<ForumReply>()
-                        .in(ForumReply::getPostId, postIds)
-                        .eq(ForumReply::getIsDeleted, NOT_DELETED))
+        return forumPostMapper.selectList(new LambdaQueryWrapper<ForumPost>()
+                        .in(ForumPost::getParentId, postIds)
+                        .eq(ForumPost::getIsDeleted, NOT_DELETED))
                 .stream()
-                .collect(Collectors.groupingBy(ForumReply::getPostId, Collectors.collectingAndThen(Collectors.counting(), Long::intValue)));
+                .collect(Collectors.groupingBy(ForumPost::getParentId, Collectors.collectingAndThen(Collectors.counting(), Long::intValue)));
     }
 
     private String resolveUserName(SysUser user) {
         if (user == null) {
             return null;
         }
+        if (user.getNickname() != null && !user.getNickname().isBlank()) {
+            return user.getNickname();
+        }
+        if (user.getRealName() != null && !user.getRealName().isBlank()) {
+            return user.getRealName();
+        }
         return user.getUsername();
+    }
+
+    private String resolveAvatarUrl(SysUser user) {
+        return user == null ? null : user.getAvatarUrl();
     }
 
     private String buildContentSummary(String content) {

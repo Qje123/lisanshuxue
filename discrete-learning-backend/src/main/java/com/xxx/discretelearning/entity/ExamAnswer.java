@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 @Data
 @TableName("exam_answer")
@@ -24,8 +25,19 @@ public class ExamAnswer {
     @TableField("student_answer")
     private String studentAnswer;
 
+    @TableField("image_urls")
+    private String imageUrls;
+
     @TableField("is_correct")
     private Integer isCorrect;
 
     private BigDecimal score;
+
+    private String comment;
+
+    @TableField("graded_by")
+    private Long gradedBy;
+
+    @TableField("graded_time")
+    private LocalDateTime gradedTime;
 }

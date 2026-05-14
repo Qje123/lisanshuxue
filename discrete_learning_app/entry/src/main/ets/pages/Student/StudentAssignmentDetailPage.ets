@@ -308,6 +308,41 @@ struct StudentAssignmentDetailPage {
     }
   }
 
+  confirmSubmitAssignment(): void {
+    if (this.assignmentId.length === 0) {
+      promptAction.showToast({ message: '作业主键缺失，请返回重试' });
+      return;
+    }
+    if (!this.canSubmit()) {
+      promptAction.showToast({ message: '该作业已批改，当前不可再次提交' });
+      return;
+    }
+    if (this.answerContent.trim().length === 0 && this.imageUrls.length === 0) {
+      promptAction.showToast({ message: '请输入作业答案或上传作业图片' });
+      return;
+    }
+
+    AlertDialog.show({
+      title: this.submitted ? '确认重新提交作业' : '确认提交作业',
+      message: this.submitted
+        ? '重新提交后将覆盖上一次作业内容，确认继续吗？'
+        : '提交后教师将看到你的作答内容，确认现在提交吗？',
+      autoCancel: true,
+      primaryButton: {
+        value: '取消',
+        action: () => {
+        }
+      },
+      secondaryButton: {
+        value: this.submitted ? '重新提交' : '确认提交',
+        fontColor: '#4E7CFF',
+        action: () => {
+          void this.submitAssignment();
+        }
+      }
+    });
+  }
+
   build() {
     Column() {
       Row() {
@@ -493,8 +528,8 @@ struct StudentAssignmentDetailPage {
                   .borderRadius(14)
                   .fontSize(16)
                   .fontWeight(FontWeight.Medium)
-                  .onClick(async () => {
-                    await this.submitAssignment();
+                  .onClick(() => {
+                    this.confirmSubmitAssignment();
                   })
               } else {
                 Text(this.answerContent.length > 0 ? this.answerContent : '暂无作答内容')

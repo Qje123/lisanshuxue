@@ -18,6 +18,9 @@ public class WebConfig implements WebMvcConfigurer {
     @Value("${app.upload.assignment-image-dir:uploads/assignment-images}")
     private String assignmentImageDir;
 
+    @Value("${app.upload.exam-answer-image-dir:uploads/exam-answer-images}")
+    private String examAnswerImageDir;
+
     public WebConfig(JwtInterceptor jwtInterceptor) {
         this.jwtInterceptor = jwtInterceptor;
     }
@@ -47,15 +50,20 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
-        Path uploadDir = Paths.get(assignmentImageDir);
+        addUploadResourceHandler(registry, "/uploads/assignment-images/**", assignmentImageDir);
+        addUploadResourceHandler(registry, "/uploads/exam-answer-images/**", examAnswerImageDir);
+    }
+
+    private void addUploadResourceHandler(ResourceHandlerRegistry registry, String pattern, String uploadPath) {
+        Path uploadDir = Paths.get(uploadPath);
         if (!uploadDir.isAbsolute()) {
-            uploadDir = Paths.get(System.getProperty("user.dir")).resolve(assignmentImageDir);
+            uploadDir = Paths.get(System.getProperty("user.dir")).resolve(uploadPath);
         }
         String resourceLocation = uploadDir.toAbsolutePath().normalize().toUri().toString();
         if (!resourceLocation.endsWith("/")) {
             resourceLocation = resourceLocation + "/";
         }
-        registry.addResourceHandler("/uploads/assignment-images/**")
+        registry.addResourceHandler(pattern)
                 .addResourceLocations(resourceLocation);
     }
 }

@@ -31,6 +31,7 @@ struct StudentForumPage {
   @State detailPostType: string = 'STUDY';
   @State detailContent: string = '';
   @State detailUserName: string = '';
+  @State detailUserAvatarUrl: string = '';
   @State detailCreateTime: string = '';
   @State detailReplyCount: number = 0;
   @State replyContent: string = '';
@@ -119,6 +120,7 @@ struct StudentForumPage {
       this.detailPostType = detailRes.data.postType ? detailRes.data.postType : 'STUDY';
       this.detailContent = detailRes.data.content;
       this.detailUserName = detailRes.data.userName ? detailRes.data.userName : '未知用户';
+      this.detailUserAvatarUrl = detailRes.data.userAvatarUrl ? detailRes.data.userAvatarUrl : '';
       this.detailCreateTime = this.formatDateTime(detailRes.data.createTime);
       this.detailReplyCount = detailRes.data.replyCount;
       this.replyList = replyRes.data ? replyRes.data : [];
@@ -137,6 +139,7 @@ struct StudentForumPage {
     this.detailPostType = 'STUDY';
     this.detailContent = '';
     this.detailUserName = '';
+    this.detailUserAvatarUrl = '';
     this.detailCreateTime = '';
     this.detailReplyCount = 0;
     this.replyList = [];
@@ -183,6 +186,32 @@ struct StudentForumPage {
     return value;
   }
 
+  getAvatarText(value: string | undefined): string {
+    const displayName = this.getDisplayUserName(value);
+    return displayName.substring(0, 1).toUpperCase();
+  }
+
+  @Builder UserAvatar(avatarUrl: string, userName: string, size: number) {
+    if (avatarUrl.length > 0) {
+      Image(avatarUrl)
+        .width(size)
+        .height(size)
+        .borderRadius(size / 2)
+        .objectFit(ImageFit.Cover)
+    } else {
+      Stack({ alignContent: Alignment.Center }) {
+        Circle()
+          .width(size)
+          .height(size)
+          .fill('#E0F2FE')
+        Text(this.getAvatarText(userName))
+          .fontSize(size > 32 ? 15 : 12)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#0369A1')
+      }
+    }
+  }
+
   getReplyCountText(count: number): string {
     return `${count} 条回复`;
   }
@@ -219,6 +248,78 @@ struct StudentForumPage {
       }
     }
     return '学习交流';
+  }
+
+  getPostTypeTextColor(postType: string | undefined): string {
+    const normalizedType = postType ? postType.trim().toUpperCase() : 'STUDY';
+    if (normalizedType === 'HELP') {
+      return '#2563EB';
+    }
+    if (normalizedType === 'EXAM') {
+      return '#D97706';
+    }
+    if (normalizedType === 'EXPERIENCE') {
+      return '#059669';
+    }
+    return '#7C3AED';
+  }
+
+  getPostTypeBgColor(postType: string | undefined): string {
+    const normalizedType = postType ? postType.trim().toUpperCase() : 'STUDY';
+    if (normalizedType === 'HELP') {
+      return '#DBEAFE';
+    }
+    if (normalizedType === 'EXAM') {
+      return '#FEF3C7';
+    }
+    if (normalizedType === 'EXPERIENCE') {
+      return '#D1FAE5';
+    }
+    return '#F3E8FF';
+  }
+
+  getPostTypeSolidColor(postType: string | undefined): string {
+    const normalizedType = postType ? postType.trim().toUpperCase() : 'STUDY';
+    if (normalizedType === 'HELP') {
+      return '#2563EB';
+    }
+    if (normalizedType === 'EXAM') {
+      return '#D97706';
+    }
+    if (normalizedType === 'EXPERIENCE') {
+      return '#059669';
+    }
+    return '#7C3AED';
+  }
+
+  getFilterTextColor(filterType: string): string {
+    if (this.isFilterActive(filterType)) {
+      return '#FFFFFF';
+    }
+    if (filterType.length === 0) {
+      return '#374151';
+    }
+    return this.getPostTypeTextColor(filterType);
+  }
+
+  getFilterBgColor(filterType: string): string {
+    if (this.isFilterActive(filterType)) {
+      if (filterType.length === 0) {
+        return '#374151';
+      }
+      return this.getPostTypeSolidColor(filterType);
+    }
+    return '#FFFFFF';
+  }
+
+  getFilterBorderColor(filterType: string): string {
+    if (this.isFilterActive(filterType)) {
+      return this.getFilterBgColor(filterType);
+    }
+    if (filterType.length === 0) {
+      return '#D1D5DB';
+    }
+    return this.getPostTypeBgColor(filterType);
   }
 
   isFilterActive(filterType: string): boolean {
@@ -306,7 +407,7 @@ struct StudentForumPage {
               .fontSize(14)
               .height(32)
               .width(88)
-              .backgroundColor('#8E24AA')
+              .backgroundColor('#2563EB')
               .fontColor(Color.White)
               .borderRadius(16)
               .onClick(() => {
@@ -387,7 +488,7 @@ struct StudentForumPage {
               Button('发布')
                 .layoutWeight(1)
                 .height(42)
-                .backgroundColor('#8E24AA')
+                .backgroundColor('#2563EB')
                 .fontColor(Color.White)
                 .onClick(async () => {
                   await this.submitPost();
@@ -413,27 +514,32 @@ struct StudentForumPage {
         Scroll() {
           Column() {
             Column() {
-              Text(this.detailTitle)
-                .fontSize(20)
-                .fontWeight(FontWeight.Bold)
-                .fontColor('#333333')
-                .width('100%')
-                .margin({ bottom: 10 })
-
               Row() {
+                Text(this.detailTitle)
+                  .fontSize(20)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor('#333333')
+                  .layoutWeight(1)
+                  .maxLines(2)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
+                  .margin({ right: 12 })
+
                 Text(this.getPostTypeLabel(this.detailPostType))
                   .fontSize(12)
-                  .fontColor('#8E24AA')
-                  .backgroundColor('#F7E8FB')
+                  .fontColor(this.getPostTypeTextColor(this.detailPostType))
+                  .backgroundColor(this.getPostTypeBgColor(this.detailPostType))
                   .borderRadius(10)
                   .padding({ left: 10, right: 10, top: 4, bottom: 4 })
               }
               .width('100%')
-              .justifyContent(FlexAlign.Center)
-              .margin({ bottom: 10 })
+              .alignItems(VerticalAlign.Center)
+              .margin({ bottom: 12 })
 
               Row() {
-                Text(`楼主：${this.getDisplayUserName(this.detailUserName)}`)
+                this.UserAvatar(this.detailUserAvatarUrl, this.detailUserName, 28)
+                Blank()
+                  .width(8)
+                Text(this.getDisplayUserName(this.detailUserName))
                   .fontSize(13)
                   .fontColor('#666666')
                   .layoutWeight(1)
@@ -454,7 +560,7 @@ struct StudentForumPage {
 
               Text(this.getReplyCountText(this.detailReplyCount))
                 .fontSize(12)
-                .fontColor('#8A93A6')
+                .fontColor('#64748B')
                 .width('100%')
             }
             .width('100%')
@@ -481,6 +587,9 @@ struct StudentForumPage {
                   ForEach(this.replyList, (item: ForumReplyItem) => {
                     Column() {
                       Row() {
+                        this.UserAvatar(item.userAvatarUrl ? item.userAvatarUrl : '', item.userName ? item.userName : '', 28)
+                        Blank()
+                          .width(8)
                         Text(this.getDisplayUserName(item.userName))
                           .fontSize(14)
                           .fontWeight(FontWeight.Medium)
@@ -524,7 +633,7 @@ struct StudentForumPage {
               Button('提交回复')
                 .width('100%')
                 .height(42)
-                .backgroundColor('#8E24AA')
+                .backgroundColor('#059669')
                 .fontColor(Color.White)
                 .borderRadius(12)
                 .onClick(async () => {
@@ -553,7 +662,7 @@ struct StudentForumPage {
           LoadingProgress()
             .width(40)
             .height(40)
-            .color('#8E24AA')
+            .color('#2563EB')
           Text('加载中...')
             .fontSize(14)
             .fontColor('#999999')
@@ -570,13 +679,13 @@ struct StudentForumPage {
               ForEach(this.forumFilterValues, (filterType: string, index?: number) => {
                 Text(this.forumFilterLabels[index !== undefined ? index : 0])
                   .fontSize(13)
-                  .fontColor(this.isFilterActive(filterType) ? Color.White : '#6B7280')
-                  .backgroundColor(this.isFilterActive(filterType) ? '#8E24AA' : '#FFFFFF')
+                  .fontColor(this.getFilterTextColor(filterType))
+                  .backgroundColor(this.getFilterBgColor(filterType))
                   .borderRadius(16)
                   .padding({ left: 14, right: 14, top: 8, bottom: 8 })
                   .border({
                     width: 1,
-                    color: this.isFilterActive(filterType) ? '#8E24AA' : '#E5E7EB'
+                    color: this.getFilterBorderColor(filterType)
                   })
                   .onClick(async () => {
                     await this.applyFilter(filterType);
@@ -604,27 +713,32 @@ struct StudentForumPage {
           Column() {
             ForEach(this.postList, (item: ForumPostItem, index?: number) => {
               Column() {
-                Text(item.title)
-                  .fontSize(18)
-                  .fontWeight(FontWeight.Bold)
-                  .fontColor('#333333')
-                  .width('100%')
-                  .margin({ bottom: 6 })
-
                 Row() {
+                  Text(item.title)
+                    .fontSize(18)
+                    .fontWeight(FontWeight.Bold)
+                    .fontColor('#333333')
+                    .layoutWeight(1)
+                    .maxLines(2)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis })
+                    .margin({ right: 12 })
+
                   Text(this.getPostTypeLabel(item.postType))
                     .fontSize(12)
-                    .fontColor('#8E24AA')
-                    .backgroundColor('#F7E8FB')
+                    .fontColor(this.getPostTypeTextColor(item.postType))
+                    .backgroundColor(this.getPostTypeBgColor(item.postType))
                     .borderRadius(10)
                     .padding({ left: 10, right: 10, top: 4, bottom: 4 })
                 }
                 .width('100%')
-                .justifyContent(FlexAlign.Center)
-                .margin({ bottom: 8 })
+                .alignItems(VerticalAlign.Center)
+                .margin({ bottom: 10 })
 
                 Row() {
-                  Text(`楼主：${this.getDisplayUserName(item.userName)}`)
+                  this.UserAvatar(item.userAvatarUrl ? item.userAvatarUrl : '', item.userName ? item.userName : '', 28)
+                  Blank()
+                    .width(8)
+                  Text(this.getDisplayUserName(item.userName))
                     .fontSize(13)
                     .fontColor('#666666')
                     .layoutWeight(1)
@@ -649,7 +763,7 @@ struct StudentForumPage {
 
                 Text(this.getReplyCountText(item.replyCount))
                   .fontSize(12)
-                  .fontColor('#8A93A6')
+                  .fontColor('#64748B')
                   .width('100%')
               }
               .width('100%')

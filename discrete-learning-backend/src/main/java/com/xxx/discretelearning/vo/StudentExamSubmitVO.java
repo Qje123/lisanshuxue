@@ -14,4 +14,5 @@ public class StudentExamSubmitVO {
     private Long paperId;
     private BigDecimal totalScore;
     private LocalDateTime submitTime;
+    private String status;
 }

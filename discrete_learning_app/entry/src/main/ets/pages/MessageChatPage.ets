@@ -7,13 +7,15 @@ import {
   MessageChatItem,
   MessageDetailItem,
   MessageListItem,
-  MessageSendPayload
+  MessageSendPayload,
+  UserInfo
 } from '../models/Types';
 
 interface MessageChatPageParams {
   counterpartId?: string;
   counterpartName?: string;
   counterpartRole?: string;
+  counterpartAvatarUrl?: string;
 }
 
 @Entry
@@ -23,22 +25,42 @@ struct MessageChatPage {
   @State counterpartId: string = '';
   @State counterpartName: string = '私信';
   @State counterpartRole: string = '';
+  @State counterpartAvatarUrl: string = '';
+  @State currentUserName: string = '';
+  @State currentUserAvatarUrl: string = '';
   @State isLoading: boolean = false;
   @State chatList: MessageChatItem[] = [];
   @State inputContent: string = '';
   @State isDeleting: boolean = false;
 
   async aboutToAppear(): Promise<void> {
+    await this.loadCurrentUserInfo();
     this.currentUserId = await StorageUtil.getUserId();
     const params = router.getParams() as MessageChatPageParams;
     if (params && params.counterpartId) {
       this.counterpartId = params.counterpartId;
       this.counterpartName = params.counterpartName ? params.counterpartName : '未知用户';
       this.counterpartRole = params.counterpartRole ? params.counterpartRole : '';
+      this.counterpartAvatarUrl = params.counterpartAvatarUrl ? params.counterpartAvatarUrl : '';
       await this.loadChatMessages();
       return;
     }
     promptAction.showToast({ message: '聊天对象参数缺失，请返回重试' });
+  }
+
+  async loadCurrentUserInfo(): Promise<void> {
+    try {
+      const user = await StorageUtil.getUserInfo() as UserInfo | null;
+      if (!user) {
+        this.currentUserName = await StorageUtil.getRealName();
+        return;
+      }
+      this.currentUserName = user.nickname ? user.nickname : (user.realName ? user.realName : (user.username ? user.username : '我'));
+      this.currentUserAvatarUrl = user.avatarUrl ? user.avatarUrl : '';
+    } catch (_error) {
+      this.currentUserName = await StorageUtil.getRealName();
+      this.currentUserAvatarUrl = '';
+    }
   }
 
   async onPageShow(): Promise<void> {
@@ -83,8 +105,10 @@ struct MessageChatPage {
             id: detailRes.data.id,
             senderId: detailRes.data.senderId,
             senderRealName: detailRes.data.senderRealName,
+            senderAvatarUrl: detailRes.data.senderAvatarUrl,
             receiverId: detailRes.data.receiverId,
             receiverRealName: detailRes.data.receiverRealName,
+            receiverAvatarUrl: detailRes.data.receiverAvatarUrl,
             content: detailRes.data.content,
             sendTime: detailRes.data.sendTime
           });
@@ -151,14 +175,15 @@ struct MessageChatPage {
       promptAction.showToast({ message: '聊天对象缺失，请返回重试' });
       return;
     }
-    if (this.inputContent.trim().length === 0) {
+    const content = this.inputContent.trim();
+    if (content.length === 0) {
       promptAction.showToast({ message: '请输入消息内容' });
       return;
     }
     const payload: MessageSendPayload = {
       receiverId: this.counterpartId,
       title: `与${this.counterpartName}的私信`,
-      content: this.inputContent.trim()
+      content: content
     };
     try {
       const res = await RequestUtil.post<ApiResult<Object>>('/api/messages', payload);
@@ -196,166 +221,244 @@ struct MessageChatPage {
     }
   }
 
+  @Builder ChatHeader() {
+    Row() {
+      Text('<')
+        .fontSize(24)
+        .fontWeight(FontWeight.Medium)
+        .fontColor('#1F2430')
+        .width(32)
+        .height(44)
+        .textAlign(TextAlign.Center)
+        .lineHeight(44)
+        .margin({ right: 8 })
+        .onClick(() => {
+          router.back();
+        })
+
+      this.UserAvatar(this.counterpartAvatarUrl, this.counterpartName, 40)
+
+      Column() {
+        Text(this.counterpartName)
+          .fontSize(20)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#1F2430')
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+
+        if (this.counterpartRole.length > 0) {
+          Text(this.getRoleText(this.counterpartRole))
+            .fontSize(12)
+            .fontColor('#6B7280')
+            .margin({ top: 2 })
+        }
+      }
+      .layoutWeight(1)
+      .margin({ left: 10 })
+      .alignItems(HorizontalAlign.Start)
+
+      Button(this.isDeleting ? '处理中' : '清空')
+        .fontSize(12)
+        .height(30)
+        .backgroundColor('#F7F0F0')
+        .fontColor('#D16A6A')
+        .borderRadius(15)
+        .padding({ left: 12, right: 12 })
+        .onClick(async () => {
+          await this.deleteCurrentConversation();
+        })
+    }
+    .width('100%')
+    .height(88)
+    .padding({ left: 18, right: 18, top: 24, bottom: 14 })
+    .backgroundColor(Color.White)
+    .border({
+      width: { bottom: 1 },
+      color: '#EEF0F4'
+    })
+    .alignItems(VerticalAlign.Center)
+  }
+
+  @Builder UserAvatar(url: string | undefined, name: string | undefined, size: number) {
+    if (url && url.length > 0) {
+      Image(url)
+        .width(size)
+        .height(size)
+        .borderRadius(size / 2)
+        .objectFit(ImageFit.Cover)
+    } else {
+      Stack({ alignContent: Alignment.Center }) {
+        Circle()
+          .width(size)
+          .height(size)
+          .fill('#EAF1FF')
+        Text(this.getAvatarText(name))
+          .fontSize(size >= 40 ? 16 : 14)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#4E7CFF')
+      }
+    }
+  }
+
+  @Builder EmptyChat() {
+    Column() {
+      Text('暂无聊天记录')
+        .fontSize(16)
+        .fontColor('#8A93A6')
+        .fontWeight(FontWeight.Medium)
+        .margin({ bottom: 8 })
+
+      Text('发送第一条消息吧')
+        .fontSize(14)
+        .fontColor('#A0A7B5')
+    }
+    .width('100%')
+    .layoutWeight(1)
+    .justifyContent(FlexAlign.Center)
+    .alignItems(HorizontalAlign.Center)
+  }
+
+  @Builder MessageBubble(item: MessageChatItem) {
+    if (this.isSelfMessage(item)) {
+      Column() {
+        Row() {
+          Blank()
+          Text(item.content)
+            .fontSize(15)
+            .fontColor(Color.White)
+            .lineHeight(22)
+            .padding({ left: 14, right: 14, top: 11, bottom: 11 })
+            .backgroundColor('#5C6BC0')
+            .borderRadius(16)
+            .constraintSize({ maxWidth: '72%' })
+
+          Row() {
+            this.UserAvatar(this.currentUserAvatarUrl, this.currentUserName, 34)
+          }
+          .margin({ left: 10 })
+        }
+        .width('100%')
+
+        Text(this.formatDateTime(item.sendTime))
+          .fontSize(11)
+          .fontColor('#9CA3AF')
+          .width('100%')
+          .textAlign(TextAlign.End)
+          .margin({ top: 5 })
+      }
+      .width('100%')
+      .margin({ top: 12 })
+    } else {
+      Column() {
+        Row() {
+          this.UserAvatar(item.senderAvatarUrl ? item.senderAvatarUrl : this.counterpartAvatarUrl, this.counterpartName, 34)
+
+          Text(item.content)
+            .fontSize(15)
+            .fontColor('#1F2937')
+            .lineHeight(22)
+            .padding({ left: 14, right: 14, top: 11, bottom: 11 })
+            .backgroundColor(Color.White)
+            .borderRadius(16)
+            .constraintSize({ maxWidth: '72%' })
+            .margin({ left: 10 })
+
+          Blank()
+        }
+        .width('100%')
+        .alignItems(VerticalAlign.Top)
+
+        Text(this.formatDateTime(item.sendTime))
+          .fontSize(11)
+          .fontColor('#9CA3AF')
+          .margin({ left: 44, top: 5 })
+      }
+      .width('100%')
+      .margin({ top: 12 })
+    }
+  }
+
+  @Builder MessageArea() {
+    if (this.isLoading) {
+      Column() {
+        LoadingProgress()
+          .width(40)
+          .height(40)
+          .color('#5C6BC0')
+
+        Text('加载中...')
+          .fontSize(14)
+          .fontColor('#999999')
+          .margin({ top: 10 })
+      }
+      .width('100%')
+      .layoutWeight(1)
+      .justifyContent(FlexAlign.Center)
+      .alignItems(HorizontalAlign.Center)
+      .backgroundColor('#EDEFF3')
+    } else if (this.chatList.length === 0) {
+      this.EmptyChat()
+    } else {
+      List() {
+        ForEach(this.chatList, (item: MessageChatItem) => {
+          ListItem() {
+            this.MessageBubble(item)
+          }
+        }, (item: MessageChatItem) => item.id)
+      }
+      .width('100%')
+      .layoutWeight(1)
+      .padding({ left: 16, right: 16, top: 12, bottom: 14 })
+      .backgroundColor('#EDEFF3')
+      .edgeEffect(EdgeEffect.None)
+    }
+  }
+
+  @Builder ChatComposer() {
+    Row() {
+      TextInput({ text: this.inputContent, placeholder: '请输入内容……' })
+        .layoutWeight(1)
+        .height(42)
+        .fontSize(15)
+        .fontColor('#1F2937')
+        .backgroundColor(Color.White)
+        .borderRadius(21)
+        .padding({ left: 16, right: 16 })
+        .margin({ right: 10 })
+        .onChange((value: string) => {
+          this.inputContent = value;
+        })
+
+      Button('发送')
+        .width(68)
+        .height(42)
+        .fontSize(16)
+        .backgroundColor('#5C6BC0')
+        .fontColor(Color.White)
+        .borderRadius(21)
+        .onClick(async () => {
+          await this.sendMessage();
+        })
+    }
+    .width('100%')
+    .height(74)
+    .padding({ left: 16, right: 16, top: 10, bottom: 14 })
+    .backgroundColor('#F7F9FC')
+    .border({
+      width: { top: 1 },
+      color: '#EEF0F4'
+    })
+    .alignItems(VerticalAlign.Center)
+  }
+
   build() {
     Column() {
-      Row() {
-        Text('<')
-          .fontSize(24)
-          .fontWeight(FontWeight.Medium)
-          .fontColor('#1F2430')
-          .width(28)
-          .textAlign(TextAlign.Center)
-          .margin({ right: 12 })
-          .onClick(() => {
-            router.back();
-          })
-        Column() {
-          Text(this.counterpartName)
-            .fontSize(20)
-            .fontWeight(FontWeight.Bold)
-            .fontColor('#333333')
-          if (this.counterpartRole.length > 0) {
-            Text(this.getRoleText(this.counterpartRole))
-              .fontSize(12)
-              .fontColor('#666666')
-          }
-        }
-        .alignItems(HorizontalAlign.Start)
-        Blank()
-        Button(this.isDeleting ? '处理中' : '清空')
-          .fontSize(12)
-          .height(30)
-          .backgroundColor('#F7F0F0')
-          .fontColor('#D16A6A')
-          .borderRadius(15)
-          .padding({ left: 12, right: 12 })
-          .onClick(async () => {
-            await this.deleteCurrentConversation();
-          })
-      }
-      .width('100%')
-      .padding({ top: 20, bottom: 18, left: 20, right: 20 })
-      .backgroundColor(Color.White)
-      .shadow({ radius: 10, color: 'rgba(0,0,0,0.05)', offsetX: 0, offsetY: 2 })
-      .alignItems(VerticalAlign.Center)
-
-      if (this.isLoading) {
-        Column() {
-          LoadingProgress()
-            .width(40)
-            .height(40)
-            .color('#5C6BC0')
-          Text('加载中...')
-            .fontSize(14)
-            .fontColor('#999999')
-            .margin({ top: 10 })
-        }
-        .width('100%')
-        .layoutWeight(1)
-        .justifyContent(FlexAlign.Center)
-      } else {
-        Scroll() {
-          Column() {
-            if (this.chatList.length === 0) {
-              Text('暂无聊天记录，发送第一条消息吧')
-                .fontSize(14)
-                .fontColor('#999999')
-                .margin({ top: 30 })
-            } else {
-              ForEach(this.chatList, (item: MessageChatItem, index?: number) => {
-                Column() {
-                  Row() {
-                    if (!this.isSelfMessage(item)) {
-                      Stack({ alignContent: Alignment.Center }) {
-                        Circle()
-                          .width(34)
-                          .height(34)
-                          .fill('#EAF1FF')
-                        Text(this.getAvatarText(this.counterpartName))
-                          .fontSize(14)
-                          .fontWeight(FontWeight.Bold)
-                          .fontColor('#4E7CFF')
-                      }
-                      .margin({ right: 10, top: 2 })
-
-                      Column() {
-                        Text(item.content)
-                          .fontSize(15)
-                          .fontColor('#333333')
-                          .lineHeight(22)
-                      }
-                      .padding({ left: 14, right: 14, top: 12, bottom: 12 })
-                      .backgroundColor(Color.White)
-                      .borderRadius(16)
-                      .constraintSize({ maxWidth: '75%' })
-                      .shadow({ radius: 8, color: 'rgba(0,0,0,0.03)', offsetX: 0, offsetY: 2 })
-                      Blank()
-                    } else {
-                      Blank()
-                      Column() {
-                        Text(item.content)
-                          .fontSize(15)
-                          .fontColor(Color.White)
-                          .lineHeight(22)
-                      }
-                      .padding({ left: 14, right: 14, top: 12, bottom: 12 })
-                      .backgroundColor('#5C6BC0')
-                      .borderRadius(16)
-                      .constraintSize({ maxWidth: '75%' })
-                    }
-                  }
-                  .width('100%')
-
-                  Text(this.formatDateTime(item.sendTime))
-                    .fontSize(11)
-                    .fontColor('#999999')
-                    .width('100%')
-                    .textAlign(this.isSelfMessage(item) ? TextAlign.End : TextAlign.Start)
-                    .margin({ top: 6 })
-                }
-                .width('100%')
-                .margin({ top: index ? 12 : 0 })
-              })
-            }
-          }
-          .width('100%')
-          .margin({ bottom: 16 })
-          .alignItems(HorizontalAlign.Start)
-          .justifyContent(FlexAlign.Start)
-        }
-        .width('100%')
-        .layoutWeight(1)
-        .padding({ left: 16, right: 16 })
-      }
-
-      Row() {
-        TextInput({ text: this.inputContent, placeholder: '请输入内容……' })
-          .layoutWeight(1)
-          .height(42)
-          .backgroundColor(Color.White)
-          .borderRadius(21)
-          .margin({ right: 10 })
-          .onChange((value: string) => {
-            this.inputContent = value;
-          })
-
-        Button('发送')
-          .height(42)
-          .backgroundColor('#5C6BC0')
-          .fontColor(Color.White)
-          .borderRadius(21)
-          .onClick(async () => {
-            await this.sendMessage();
-          })
-      }
-      .width('100%')
-      .padding({ left: 16, right: 16, top: 12, bottom: 16 })
-      .backgroundColor('#F7F9FC')
+      this.ChatHeader()
+      this.MessageArea()
+      this.ChatComposer()
     }
     .width('100%')
     .height('100%')
     .backgroundColor('#EDEFF3')
-    .alignItems(HorizontalAlign.Start)
-    .justifyContent(FlexAlign.Start)
   }
 }

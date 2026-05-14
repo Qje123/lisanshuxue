@@ -18,9 +18,14 @@
       <el-table v-loading="loading" :data="pagedSessions" border empty-text="暂无私信会话">
         <el-table-column label="联系人" min-width="180">
           <template #default="{ row }">
-            <div class="name-cell">
-              <span class="primary-text">{{ row.counterpartName }}</span>
-              <span class="secondary-text">{{ row.counterpartUsername || '-' }}</span>
+            <div class="session-cell">
+              <el-avatar :size="34" :src="row.counterpartAvatarUrl">
+                {{ getMessageAvatarFallback(row.counterpartName) }}
+              </el-avatar>
+              <div class="name-cell">
+                <span class="primary-text">{{ row.counterpartName }}</span>
+                <span class="secondary-text">{{ row.counterpartUsername || '-' }}</span>
+              </div>
             </div>
           </template>
         </el-table-column>
@@ -80,6 +85,7 @@ import type { MessageContactItem, MessageListItem, MessageSessionItem, RawMessag
 import { formatDateTime } from '../utils/format'
 import {
   buildMessageSessions,
+  getMessageAvatarFallback,
   getMessageRoleText,
   normalizeMessageContact,
   normalizeMessageList,
@@ -158,6 +164,7 @@ function goChat(item: MessageSessionItem): void {
       name: item.counterpartName,
       username: item.counterpartUsername,
       role: item.counterpartRole,
+      avatarUrl: item.counterpartAvatarUrl,
     },
   })
 }
@@ -209,6 +216,12 @@ watch(keyword, () => {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+.session-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .primary-text {

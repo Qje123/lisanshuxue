@@ -4,6 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Data
 @AllArgsConstructor
@@ -14,9 +15,7 @@ public class ChapterVO {
     private String content;
     private Integer sortNo;
     private Long teacherId;
-    private String videoTitle;
-    private String videoUrl;
-    private String videoDesc;
+    private List<ChapterResourceVO> resources;
     private LocalDateTime createTime;
     private LocalDateTime updateTime;
 }

@@ -1,7 +1,6 @@
 package com.xxx.discretelearning.dto;
 
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
@@ -27,6 +26,10 @@ public class RegisterRequest {
     @Pattern(regexp = "^$|^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$", message = "email格式不正确")
     private String email;
 
-    @NotNull(message = "classId不能为空")
     private Long classId;
+
+    @Pattern(regexp = "^$|STUDENT|TEACHER", message = "role只能为STUDENT或TEACHER")
+    private String role;
+
+    private String teacherInviteCode;
 }

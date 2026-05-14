@@ -4,6 +4,8 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
 
 @Data
 @AllArgsConstructor
@@ -22,4 +24,8 @@ public class StudentExamAnswerDetailVO {
     private BigDecimal score;
     private BigDecimal questionScore;
     private String analysis;
+    private List<String> imageUrls;
+    private String comment;
+    private Long gradedBy;
+    private LocalDateTime gradedTime;
 }

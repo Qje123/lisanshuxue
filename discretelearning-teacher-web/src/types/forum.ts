@@ -25,6 +25,7 @@ export interface ForumPostListItem {
   postType: ForumPostType
   contentSummary: string
   userName: string
+  userAvatarUrl: string
   createTime: string
   replyCount: number
 }
@@ -36,6 +37,7 @@ export interface ForumPostDetailItem {
   content: string
   userId: string
   userName: string
+  userAvatarUrl: string
   createTime: string
   updateTime: string
   replyCount: number
@@ -46,6 +48,7 @@ export interface ForumReplyItem {
   postId: string
   userId: string
   userName: string
+  userAvatarUrl: string
   content: string
   createTime: string
 }

@@ -25,6 +25,12 @@ SQL 文件目录：
 - 答辩演示数据脚本
 - 清理业务数据后重新导入演示数据
 
+## 2.4 `chapter-resource-migration.sql`
+
+- 已有数据库升级脚本
+- 创建 `chapter_resource` 章节资源表
+- 将旧 `chapter` 表中的单视频字段迁移为章节资源数据
+
 # 三、推荐执行顺序
 
 ## 3.1 从零开始
@@ -34,7 +40,8 @@ SQL 文件目录：
 
 ## 3.2 已有数据库
 
-1. 直接执行 `defense-init.sql`
+1. 执行 `chapter-resource-migration.sql`
+2. 如需重置答辩数据，再执行 `defense-init.sql`
 
 # 四、答辩账号
 
@@ -56,13 +63,14 @@ SQL 文件目录：
 
 - `2200580126`
 
-# 五、视频资源
+# 五、文件与视频资源
 
-视频目录：
+系统当前使用阿里云 OSS 保存上传文件，后端通过环境变量读取 AccessKey：
 
-`discrete-learning-backend/src/main/resources/static/videos`
+- `ALIYUN_OSS_ACCESS_KEY_ID`
+- `ALIYUN_OSS_ACCESS_KEY_SECRET`
 
-初始化脚本中的章节视频使用完整 HTTP 地址。
+当前 Bucket 为 `lisanshuxue`，地域为华北 2 北京，视频对象前缀为 `chapter-videos/`。数据库中不保存视频二进制文件，只保存 OSS 返回的访问 URL。
 
 # 六、地址配置
 
@@ -95,6 +103,6 @@ SQL 文件目录：
 1. 执行 `defense-init.sql`
 2. 重启后端
 3. 检查 Web 和 App 地址
-4. 检查视频可访问
+4. 检查 OSS 环境变量和视频可访问
 5. 检查论坛、作业、试卷、私信数据
 6. 准备教师账号和学生账号

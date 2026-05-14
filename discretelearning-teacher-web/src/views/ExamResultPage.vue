@@ -52,15 +52,23 @@
         <div class="stat-value">{{ statistics.submitCount }}</div>
       </el-card>
       <el-card shadow="never" class="stat-card">
-        <div class="stat-label">平均分</div>
+        <div class="stat-label">已完成</div>
+        <div class="stat-value">{{ statistics.gradedCount }}</div>
+      </el-card>
+      <el-card shadow="never" class="stat-card">
+        <div class="stat-label">待批改</div>
+        <div class="stat-value">{{ statistics.pendingCount }}</div>
+      </el-card>
+      <el-card shadow="never" class="stat-card">
+        <div class="stat-label">平均分（已完成）</div>
         <div class="stat-value">{{ statistics.averageScore }}</div>
       </el-card>
       <el-card shadow="never" class="stat-card">
-        <div class="stat-label">最高分</div>
+        <div class="stat-label">最高分（已完成）</div>
         <div class="stat-value">{{ statistics.maxScore }}</div>
       </el-card>
       <el-card shadow="never" class="stat-card">
-        <div class="stat-label">最低分</div>
+        <div class="stat-label">最低分（已完成）</div>
         <div class="stat-value">{{ statistics.minScore }}</div>
       </el-card>
     </div>
@@ -80,6 +88,13 @@
         <el-table-column prop="studentName" label="学生姓名" min-width="140" />
         <el-table-column prop="totalScore" label="得分" width="100" align="center" />
         <el-table-column prop="paperTotalScore" label="总分" width="100" align="center" />
+        <el-table-column label="阅卷状态" width="110" align="center">
+          <template #default="{ row }">
+            <el-tag :type="row.status === 'GRADED' ? 'success' : 'warning'">
+              {{ row.status === 'GRADED' ? '已完成' : '待批改' }}
+            </el-tag>
+          </template>
+        </el-table-column>
         <el-table-column label="得分率" width="110" align="center">
           <template #default="{ row }">
             {{ calcScoreRate(row.totalScore, row.paperTotalScore) }}
@@ -150,6 +165,8 @@ interface RawTeacherExamStatisticsItem {
   paperId: string | number
   paperTitle?: string | null
   submitCount?: number | null
+  gradedCount?: number | null
+  pendingCount?: number | null
   averageScore?: string | number | null
   maxScore?: string | number | null
   minScore?: string | number | null
@@ -162,6 +179,7 @@ interface RawTeacherExamRecordItem {
   totalScore?: string | number | null
   paperTotalScore?: string | number | null
   submitTime?: string | null
+  status?: string | null
 }
 
 const route = useRoute()
@@ -176,6 +194,8 @@ const statistics = ref<TeacherExamStatisticsItem>({
   paperId: '',
   paperTitle: '',
   submitCount: 0,
+  gradedCount: 0,
+  pendingCount: 0,
   averageScore: '0',
   maxScore: '0',
   minScore: '0',
@@ -234,6 +254,8 @@ function normalizeStatistics(item: RawTeacherExamStatisticsItem): TeacherExamSta
     paperId: String(item.paperId),
     paperTitle: item.paperTitle ?? '',
     submitCount: Number(item.submitCount ?? 0),
+    gradedCount: Number(item.gradedCount ?? 0),
+    pendingCount: Number(item.pendingCount ?? 0),
     averageScore: item.averageScore == null ? '0' : String(item.averageScore),
     maxScore: item.maxScore == null ? '0' : String(item.maxScore),
     minScore: item.minScore == null ? '0' : String(item.minScore),
@@ -248,6 +270,7 @@ function normalizeRecord(item: RawTeacherExamRecordItem): TeacherExamRecordItem 
     totalScore: item.totalScore == null ? '0' : String(item.totalScore),
     paperTotalScore: item.paperTotalScore == null ? '0' : String(item.paperTotalScore),
     submitTime: normalizeDateTimeForForm(item.submitTime),
+    status: item.status === 'GRADED' ? 'GRADED' : 'SUBMITTED',
   }
 }
 

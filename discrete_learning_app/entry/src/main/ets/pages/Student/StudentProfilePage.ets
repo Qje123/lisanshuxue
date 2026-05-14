@@ -1,14 +1,18 @@
 import router from '@ohos.router';
 import promptAction from '@ohos.promptAction';
+import fs from '@ohos.file.fs';
+import { photoAccessHelper } from '@kit.MediaLibraryKit';
 import { ApiResult, UpdateProfilePayload, UserInfo, UserMeItem } from '../../models/Types';
 import { RequestUtil } from '../../utils/RequestUtil';
 import { AuthUtil } from '../../utils/AuthUtil';
 
 interface StudentProfilePageParams {
   realName?: string;
+  nickname?: string;
   username?: string;
   phone?: string;
   email?: string;
+  avatarUrl?: string;
   className?: string;
   role?: string;
 }
@@ -17,20 +21,25 @@ interface StudentProfilePageParams {
 @Component
 struct StudentProfilePage {
   @State realName: string = '';
+  @State nickname: string = '';
   @State username: string = '';
   @State phone: string = '';
   @State email: string = '';
+  @State avatarUrl: string = '';
   @State className: string = '';
   @State role: string = '';
   @State isLoading: boolean = false;
   @State isSubmitting: boolean = false;
+  @State isUploadingAvatar: boolean = false;
 
   async aboutToAppear(): Promise<void> {
     const params = router.getParams() as StudentProfilePageParams;
     this.realName = params && params.realName ? params.realName : '未同步';
+    this.nickname = params && params.nickname ? params.nickname : '';
     this.username = params && params.username ? params.username : '未同步';
     this.phone = params && params.phone && params.phone !== '未填写' ? params.phone : '';
     this.email = params && params.email && params.email !== '未填写' ? params.email : '';
+    this.avatarUrl = params && params.avatarUrl ? params.avatarUrl : '';
     this.className = params && params.className ? params.className : '暂未分班';
     this.role = params && params.role ? params.role : '学生';
     await this.loadProfile();
@@ -44,9 +53,11 @@ struct StudentProfilePage {
         return;
       }
       this.realName = res.data.realName ? res.data.realName : '';
+      this.nickname = res.data.nickname ? res.data.nickname : '';
       this.username = res.data.username ? res.data.username : this.username;
       this.phone = res.data.phone ? res.data.phone : '';
       this.email = res.data.email ? res.data.email : '';
+      this.avatarUrl = res.data.avatarUrl ? res.data.avatarUrl : '';
       this.role = this.getRoleText(res.data.role);
     } catch (err) {
       console.error('Failed to load student profile:', JSON.stringify(err));
@@ -73,9 +84,110 @@ struct StudentProfilePage {
     return this.email.trim().length > 0 ? this.email : '未填写';
   }
 
+  getAvatarText(): string {
+    const displayName = this.nickname.length > 0 ? this.nickname : (this.realName.length > 0 ? this.realName : this.username);
+    return displayName.length > 0 ? displayName.substring(0, 1) : '学';
+  }
+
+  async chooseAvatar(): Promise<void> {
+    const photoSelectOptions = new photoAccessHelper.PhotoSelectOptions();
+    photoSelectOptions.MIMEType = photoAccessHelper.PhotoViewMIMETypes.IMAGE_TYPE;
+    photoSelectOptions.maxSelectNumber = 1;
+    const photoPicker = new photoAccessHelper.PhotoViewPicker();
+    try {
+      const photoSelectResult = await photoPicker.select(photoSelectOptions);
+      if (!photoSelectResult.photoUris || photoSelectResult.photoUris.length === 0) {
+        return;
+      }
+      await this.uploadAvatar(photoSelectResult.photoUris[0]);
+    } catch (err) {
+      console.error('Failed to choose avatar:', JSON.stringify(err));
+    }
+  }
+
+  async uploadAvatar(sourceUri: string): Promise<void> {
+    this.isUploadingAvatar = true;
+    try {
+      const cacheFileName = this.copyImageToCache(sourceUri);
+      const fileType = this.getFileTypeByName(cacheFileName);
+      const res = await RequestUtil.uploadCacheFile<ApiResult<UserMeItem>>(
+        '/api/auth/avatar',
+        cacheFileName,
+        cacheFileName,
+        fileType
+      );
+      if (res.code !== 200 || !res.data || !res.data.avatarUrl) {
+        promptAction.showToast({ message: res.message ? res.message : '头像上传失败' });
+        return;
+      }
+      this.applyProfile(res.data);
+      await this.saveProfileCache(res.data);
+      promptAction.showToast({ message: '头像已更新' });
+    } catch (err) {
+      console.error('Failed to upload avatar:', JSON.stringify(err));
+      promptAction.showToast({ message: '头像上传失败，请稍后重试' });
+    } finally {
+      this.isUploadingAvatar = false;
+    }
+  }
+
+  copyImageToCache(sourceUri: string): string {
+    const fileName = `${Date.now()}_${this.extractFileName(sourceUri)}`;
+    const targetPath = `${getContext().cacheDir}/${fileName}`;
+    const sourceFile = fs.openSync(sourceUri, fs.OpenMode.READ_ONLY);
+    fs.copyFileSync(sourceFile.fd, targetPath);
+    fs.closeSync(sourceFile);
+    return fileName;
+  }
+
+  extractFileName(sourceUri: string): string {
+    if (!sourceUri || sourceUri.lastIndexOf('/') < 0) {
+      return 'avatar.jpg';
+    }
+    const rawName = sourceUri.substring(sourceUri.lastIndexOf('/') + 1);
+    return rawName.length > 0 ? rawName : 'avatar.jpg';
+  }
+
+  getFileTypeByName(fileName: string): string {
+    const dotIndex = fileName.lastIndexOf('.');
+    if (dotIndex < 0 || dotIndex === fileName.length - 1) {
+      return 'jpg';
+    }
+    return fileName.substring(dotIndex + 1).toLowerCase();
+  }
+
+  applyProfile(profile: UserMeItem): void {
+    this.realName = profile.realName ? profile.realName : '';
+    this.nickname = profile.nickname ? profile.nickname : '';
+    this.username = profile.username ? profile.username : this.username;
+    this.phone = profile.phone ? profile.phone : '';
+    this.email = profile.email ? profile.email : '';
+    this.avatarUrl = profile.avatarUrl ? profile.avatarUrl : '';
+    this.role = this.getRoleText(profile.role);
+  }
+
+  async saveProfileCache(profile: UserMeItem): Promise<void> {
+    const cacheUser: UserInfo = {
+      userId: profile.userId,
+      id: profile.userId,
+      username: profile.username,
+      realName: profile.realName,
+      nickname: profile.nickname,
+      role: profile.role,
+      phone: profile.phone,
+      email: profile.email,
+      avatarUrl: profile.avatarUrl
+    };
+    await AuthUtil.saveUserInfo(cacheUser);
+  }
+
   async submitProfile(): Promise<void> {
     if (this.realName.trim().length === 0) {
       promptAction.showToast({ message: '请输入姓名' });
+      return;
+    }
+    if (this.nickname.trim().length > 50) {
+      promptAction.showToast({ message: '昵称长度不能超过 50 个字符' });
       return;
     }
     if (this.phone.trim().length > 0 && !/^1\d{10}$/.test(this.phone.trim())) {
@@ -90,6 +202,7 @@ struct StudentProfilePage {
 
     const payload: UpdateProfilePayload = {
       realName: this.realName.trim(),
+      nickname: this.nickname.trim(),
       phone: this.phone.trim(),
       email: this.email.trim()
     };
@@ -101,21 +214,8 @@ struct StudentProfilePage {
         promptAction.showToast({ message: res.message ? res.message : '保存失败' });
         return;
       }
-      this.realName = res.data.realName ? res.data.realName : '';
-      this.username = res.data.username ? res.data.username : this.username;
-      this.phone = res.data.phone ? res.data.phone : '';
-      this.email = res.data.email ? res.data.email : '';
-      this.role = this.getRoleText(res.data.role);
-      const cacheUser: UserInfo = {
-        userId: res.data.userId,
-        id: res.data.userId,
-        username: res.data.username,
-        realName: res.data.realName,
-        role: res.data.role,
-        phone: res.data.phone,
-        email: res.data.email
-      };
-      await AuthUtil.saveUserInfo(cacheUser);
+      this.applyProfile(res.data);
+      await this.saveProfileCache(res.data);
       promptAction.showToast({ message: '个人资料保存成功' });
     } catch (err) {
       console.error('Failed to update student profile:', JSON.stringify(err));
@@ -178,7 +278,32 @@ struct StudentProfilePage {
       List() {
         ListItem() {
           Column() {
-            Text(this.realName.length > 0 ? this.realName : '未同步')
+            if (this.avatarUrl.length > 0) {
+              Image(this.avatarUrl)
+                .width(76)
+                .height(76)
+                .borderRadius(38)
+                .objectFit(ImageFit.Cover)
+                .margin({ bottom: 12 })
+            } else {
+              Row() {
+                Text(this.getAvatarText())
+                  .fontSize(30)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor(Color.White)
+                  .textAlign(TextAlign.Center)
+                  .translate({ y: -2 })
+              }
+                .width(76)
+                .height(76)
+                .borderRadius(38)
+                .backgroundColor('#4E7CFF')
+                .justifyContent(FlexAlign.Center)
+                .alignItems(VerticalAlign.Center)
+                .margin({ bottom: 12 })
+            }
+
+            Text(this.nickname.length > 0 ? this.nickname : (this.realName.length > 0 ? this.realName : '未同步'))
               .fontSize(24)
               .fontWeight(FontWeight.Bold)
               .fontColor('#1F2430')
@@ -187,6 +312,19 @@ struct StudentProfilePage {
             Text(`${this.className} | ${this.role}`)
               .fontSize(14)
               .fontColor('#5D6785')
+              .margin({ bottom: 14 })
+
+            Button(this.isUploadingAvatar ? '上传中...' : '更换头像')
+              .height(36)
+              .padding({ left: 18, right: 18 })
+              .backgroundColor('#EEF3FF')
+              .fontColor('#4E7CFF')
+              .fontSize(14)
+              .borderRadius(18)
+              .enabled(!this.isUploadingAvatar)
+              .onClick(() => {
+                this.chooseAvatar();
+              })
           }
           .width('100%')
           .padding({ left: 20, right: 20, top: 24, bottom: 24 })
@@ -218,6 +356,23 @@ struct StudentProfilePage {
               .margin({ bottom: 16 })
               .onChange((value: string) => {
                 this.realName = value;
+              })
+
+            Text('昵称')
+              .fontSize(14)
+              .fontColor('#8A93A6')
+              .width('100%')
+              .margin({ bottom: 8 })
+            TextInput({ text: this.nickname, placeholder: '请输入昵称（选填）' })
+              .type(InputType.Normal)
+              .height(48)
+              .width('100%')
+              .backgroundColor('#F5F7FA')
+              .borderRadius(12)
+              .padding({ left: 14, right: 14 })
+              .margin({ bottom: 16 })
+              .onChange((value: string) => {
+                this.nickname = value;
               })
 
             Text('手机号')
@@ -277,6 +432,7 @@ struct StudentProfilePage {
               })
 
             this.InfoRow('学号', this.username)
+            this.InfoRow('昵称展示', this.nickname.length > 0 ? this.nickname : '未填写')
             this.InfoRow('手机号展示', this.getPhoneDisplayText())
             this.InfoRow('邮箱展示', this.getEmailDisplayText())
             this.InfoRow('班级', this.className)

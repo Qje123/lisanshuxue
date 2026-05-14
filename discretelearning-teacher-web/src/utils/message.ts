@@ -1,4 +1,4 @@
-import type {
+﻿import type {
   MessageChatItem,
   MessageContactItem,
   MessageDetailItem,
@@ -44,12 +44,18 @@ export function resolveMessageDisplayName(realName?: string | null, username?: s
   return '未知用户'
 }
 
+export function getMessageAvatarFallback(name?: string | null): string {
+  const displayName = name?.trim()
+  return displayName ? displayName.slice(0, 1).toUpperCase() : '?'
+}
+
 export function normalizeMessageContact(item: RawMessageContactItem): MessageContactItem {
   return {
     userId: String(item.userId),
     username: item.username?.trim() ?? '',
     realName: item.realName?.trim() ?? '',
     role: item.role ?? '',
+    avatarUrl: item.avatarUrl?.trim() ?? '',
   }
 }
 
@@ -58,8 +64,10 @@ export function normalizeMessageList(item: RawMessageListItem): MessageListItem 
     id: String(item.id),
     senderId: String(item.senderId),
     senderRealName: item.senderRealName?.trim() ?? '',
+    senderAvatarUrl: item.senderAvatarUrl?.trim() ?? '',
     receiverId: String(item.receiverId),
     receiverRealName: item.receiverRealName?.trim() ?? '',
+    receiverAvatarUrl: item.receiverAvatarUrl?.trim() ?? '',
     title: item.title?.trim() ?? '',
     contentSummary: item.contentSummary?.trim() ?? '',
     sendTime: normalizeDateTime(item.sendTime),
@@ -72,9 +80,11 @@ export function normalizeMessageDetail(item: RawMessageDetailItem): MessageDetai
     id: String(item.id),
     senderId: String(item.senderId),
     senderRealName: item.senderRealName?.trim() ?? '',
+    senderAvatarUrl: item.senderAvatarUrl?.trim() ?? '',
     senderRole: item.senderRole ?? '',
     receiverId: String(item.receiverId),
     receiverRealName: item.receiverRealName?.trim() ?? '',
+    receiverAvatarUrl: item.receiverAvatarUrl?.trim() ?? '',
     receiverRole: item.receiverRole ?? '',
     title: item.title?.trim() ?? '',
     content: item.content?.trim() ?? '',
@@ -116,14 +126,17 @@ export function buildMessageSessions(
     lastTime: string,
     unreadIncrement: number,
     fallbackName: string,
+    fallbackAvatarUrl: string,
   ) => {
     const contact = contactMap.get(counterpartId)
     const counterpartName = resolveMessageDisplayName(contact?.realName, contact?.username || fallbackName)
+    const counterpartAvatarUrl = contact?.avatarUrl || fallbackAvatarUrl
     const next: MessageSessionItem = {
       counterpartId,
       counterpartName,
       counterpartUsername: contact?.username ?? '',
       counterpartRole: contact?.role ?? '',
+      counterpartAvatarUrl,
       lastMessage: lastMessage || '暂无消息',
       lastTime,
       unreadCount: unreadIncrement,
@@ -140,6 +153,7 @@ export function buildMessageSessions(
       current.counterpartName = next.counterpartName
       current.counterpartUsername = next.counterpartUsername
       current.counterpartRole = next.counterpartRole
+      current.counterpartAvatarUrl = next.counterpartAvatarUrl
       current.lastMessage = next.lastMessage
       current.lastTime = next.lastTime
     }
@@ -152,11 +166,19 @@ export function buildMessageSessions(
       item.sendTime,
       item.isRead === 1 ? 0 : 1,
       item.senderRealName,
+      item.senderAvatarUrl,
     )
   })
 
   outbox.forEach((item) => {
-    upsertSession(item.receiverId, item.contentSummary || item.title, item.sendTime, 0, item.receiverRealName)
+    upsertSession(
+      item.receiverId,
+      item.contentSummary || item.title,
+      item.sendTime,
+      0,
+      item.receiverRealName,
+      item.receiverAvatarUrl,
+    )
   })
 
   return Array.from(sessionMap.values()).sort((left, right) => toTimestamp(right.lastTime) - toTimestamp(left.lastTime))
@@ -167,10 +189,13 @@ export function buildMessageChatItems(details: MessageDetailItem[]): MessageChat
     .map((item) => ({
       id: item.id,
       senderId: item.senderId,
+      senderAvatarUrl: item.senderAvatarUrl,
       receiverId: item.receiverId,
+      receiverAvatarUrl: item.receiverAvatarUrl,
       content: item.content,
       sendTime: item.sendTime,
       title: item.title,
     }))
     .sort((left, right) => toTimestamp(left.sendTime) - toTimestamp(right.sendTime))
 }
+

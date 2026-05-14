@@ -15,6 +15,7 @@ public class ForumPostDetailVO {
     private String content;
     private Long userId;
     private String userName;
+    private String userAvatarUrl;
     private LocalDateTime createTime;
     private LocalDateTime updateTime;
     private Integer replyCount;

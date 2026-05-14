@@ -44,9 +44,18 @@ public class QuestionServiceImpl implements QuestionService {
 
     private static final String QUESTION_TYPE_SINGLE = "SINGLE";
     private static final String QUESTION_TYPE_JUDGE = "JUDGE";
+    private static final String QUESTION_TYPE_BLANK = "BLANK";
+    private static final String QUESTION_TYPE_SUBJECTIVE = "SUBJECTIVE";
+    private static final String DIFFICULTY_EASY = "EASY";
+    private static final String DIFFICULTY_MEDIUM = "MEDIUM";
+    private static final String DIFFICULTY_HARD = "HARD";
+    private static final BigDecimal SCORE_JUDGE = BigDecimal.valueOf(2);
+    private static final BigDecimal SCORE_SINGLE = BigDecimal.valueOf(3);
+    private static final BigDecimal SCORE_BLANK = BigDecimal.valueOf(5);
+    private static final BigDecimal SCORE_SUBJECTIVE = BigDecimal.valueOf(10);
     private static final String JUDGE_OPTION_A = "正确";
     private static final String JUDGE_OPTION_B = "错误";
-    private static final List<String> REQUIRED_IMPORT_HEADERS = List.of("章节标题", "题型", "题干", "选项A", "选项B", "选项C", "选项D", "正确答案", "解析", "分值");
+    private static final List<String> REQUIRED_IMPORT_HEADERS = List.of("章节标题", "题型", "难度", "题干", "选项A", "选项B", "选项C", "选项D", "正确答案", "解析");
 
     private final QuestionMapper questionMapper;
     private final ChapterMapper chapterMapper;
@@ -65,9 +74,9 @@ public class QuestionServiceImpl implements QuestionService {
     public QuestionVO create(Long teacherId, TeacherQuestionCreateRequest request) {
         Chapter chapter = requireOwnedChapter(teacherId, request.getChapterId());
         Question question = new Question();
-        fillQuestion(question, teacherId, chapter.getId(), request.getQuestionType(), request.getStem(),
+        fillQuestion(question, teacherId, chapter.getId(), request.getQuestionType(), request.getDifficulty(), request.getStem(),
                 request.getOptionA(), request.getOptionB(), request.getOptionC(), request.getOptionD(),
-                request.getCorrectAnswer(), request.getAnalysis(), request.getScore());
+                request.getCorrectAnswer(), request.getAnalysis());
         question.setCreateTime(LocalDateTime.now());
         question.setUpdateTime(LocalDateTime.now());
         questionMapper.insert(question);
@@ -79,9 +88,9 @@ public class QuestionServiceImpl implements QuestionService {
     public void update(Long teacherId, Long questionId, TeacherQuestionUpdateRequest request) {
         Question question = requireOwnedQuestion(teacherId, questionId);
         Chapter chapter = requireOwnedChapter(teacherId, request.getChapterId());
-        fillQuestion(question, teacherId, chapter.getId(), request.getQuestionType(), request.getStem(),
+        fillQuestion(question, teacherId, chapter.getId(), request.getQuestionType(), request.getDifficulty(), request.getStem(),
                 request.getOptionA(), request.getOptionB(), request.getOptionC(), request.getOptionD(),
-                request.getCorrectAnswer(), request.getAnalysis(), request.getScore());
+                request.getCorrectAnswer(), request.getAnalysis());
         question.setUpdateTime(LocalDateTime.now());
         questionMapper.updateById(question);
     }
@@ -99,7 +108,7 @@ public class QuestionServiceImpl implements QuestionService {
     }
 
     @Override
-    public List<QuestionVO> list(Long teacherId, Long chapterId, String questionType, BigDecimal score, String keyword) {
+    public List<QuestionVO> list(Long teacherId, Long chapterId, String questionType, String difficulty, String keyword) {
         LambdaQueryWrapper<Question> wrapper = new LambdaQueryWrapper<Question>()
                 .eq(Question::getTeacherId, teacherId)
                 .orderByDesc(Question::getUpdateTime)
@@ -111,8 +120,8 @@ public class QuestionServiceImpl implements QuestionService {
         if (StringUtils.hasText(questionType)) {
             wrapper.eq(Question::getQuestionType, normalizeQuestionType(questionType));
         }
-        if (score != null) {
-            wrapper.eq(Question::getScore, score);
+        if (StringUtils.hasText(difficulty)) {
+            wrapper.eq(Question::getDifficulty, normalizeDifficulty(difficulty));
         }
         if (StringUtils.hasText(keyword)) {
             wrapper.like(Question::getStem, keyword);
@@ -237,21 +246,27 @@ public class QuestionServiceImpl implements QuestionService {
                               Long teacherId,
                               Long chapterId,
                               String questionType,
+                              String difficulty,
                               String stem,
                               String optionA,
                               String optionB,
                               String optionC,
                               String optionD,
                               String correctAnswer,
-                              String analysis,
-                              BigDecimal score) {
+                              String analysis) {
         String normalizedQuestionType = normalizeQuestionType(questionType);
+        String normalizedDifficulty = normalizeDifficulty(difficulty);
         String normalizedCorrectAnswer = normalizeCorrectAnswer(correctAnswer);
-        validateQuestion(normalizedQuestionType, optionA, optionB, optionC, optionD, normalizedCorrectAnswer, score);
+        validateQuestion(normalizedQuestionType, optionA, optionB, optionC, optionD, normalizedCorrectAnswer);
+        if (!QUESTION_TYPE_BLANK.equals(normalizedQuestionType)
+                && !QUESTION_TYPE_SUBJECTIVE.equals(normalizedQuestionType)) {
+            normalizedCorrectAnswer = normalizedCorrectAnswer.toUpperCase(Locale.ROOT);
+        }
 
         question.setChapterId(chapterId);
         question.setTeacherId(teacherId);
         question.setQuestionType(normalizedQuestionType);
+        question.setDifficulty(normalizedDifficulty);
         question.setStem(stem.trim());
         question.setOptionA(trimToNull(optionA));
         question.setOptionB(trimToNull(optionB));
@@ -259,22 +274,49 @@ public class QuestionServiceImpl implements QuestionService {
         question.setOptionD(trimToNull(optionD));
         question.setCorrectAnswer(normalizedCorrectAnswer);
         question.setAnalysis(analysis.trim());
-        question.setScore(score);
+        question.setScore(getFixedScore(normalizedQuestionType));
     }
 
     private String normalizeQuestionType(String questionType) {
         String normalized = questionType == null ? "" : questionType.trim().toUpperCase(Locale.ROOT);
-        if (QUESTION_TYPE_SINGLE.equals(normalized) || QUESTION_TYPE_JUDGE.equals(normalized)) {
+        if (QUESTION_TYPE_SINGLE.equals(normalized)
+                || QUESTION_TYPE_JUDGE.equals(normalized)
+                || QUESTION_TYPE_BLANK.equals(normalized)
+                || QUESTION_TYPE_SUBJECTIVE.equals(normalized)) {
             return normalized;
         }
-        throw new BusinessException("题型只允许为SINGLE或JUDGE");
+        throw new BusinessException("题型只允许为SINGLE、JUDGE、BLANK或SUBJECTIVE");
+    }
+
+    private String normalizeDifficulty(String difficulty) {
+        String normalized = normalizeImportToken(difficulty).toUpperCase(Locale.ROOT);
+        if ("EASY".equals(normalized) || "简单".equals(normalized)) {
+            return DIFFICULTY_EASY;
+        }
+        if ("MEDIUM".equals(normalized) || "中等".equals(normalized) || "一般".equals(normalized)) {
+            return DIFFICULTY_MEDIUM;
+        }
+        if ("HARD".equals(normalized) || "困难".equals(normalized) || "较难".equals(normalized)) {
+            return DIFFICULTY_HARD;
+        }
+        throw new BusinessException("难度只允许为EASY、MEDIUM、HARD、简单、中等或困难");
+    }
+
+    private BigDecimal getFixedScore(String questionType) {
+        return switch (questionType) {
+            case QUESTION_TYPE_JUDGE -> SCORE_JUDGE;
+            case QUESTION_TYPE_SINGLE -> SCORE_SINGLE;
+            case QUESTION_TYPE_BLANK -> SCORE_BLANK;
+            case QUESTION_TYPE_SUBJECTIVE -> SCORE_SUBJECTIVE;
+            default -> throw new BusinessException("题型不正确");
+        };
     }
 
     private String normalizeCorrectAnswer(String correctAnswer) {
         if (!StringUtils.hasText(correctAnswer)) {
             throw new BusinessException("正确答案不能为空");
         }
-        return correctAnswer.trim().toUpperCase(Locale.ROOT);
+        return correctAnswer.trim();
     }
 
     private void validateQuestion(String questionType,
@@ -282,18 +324,36 @@ public class QuestionServiceImpl implements QuestionService {
                                   String optionB,
                                   String optionC,
                                   String optionD,
-                                  String correctAnswer,
-                                  BigDecimal score) {
-        if (score == null || score.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new BusinessException("分值必须大于0");
-        }
+                                  String correctAnswer) {
         if (QUESTION_TYPE_SINGLE.equals(questionType)) {
+            if (StringUtils.hasText(optionA) || StringUtils.hasText(optionB)
+                    || StringUtils.hasText(optionC) || StringUtils.hasText(optionD)) {
+                if (!StringUtils.hasText(optionA) || !StringUtils.hasText(optionB)
+                        || !StringUtils.hasText(optionC) || !StringUtils.hasText(optionD)) {
+                    throw new BusinessException("单选题必须填写A、B、C、D四个选项");
+                }
+            }
             if (!StringUtils.hasText(optionA) || !StringUtils.hasText(optionB)
                     || !StringUtils.hasText(optionC) || !StringUtils.hasText(optionD)) {
                 throw new BusinessException("单选题必须填写A、B、C、D四个选项");
             }
-            if (!List.of("A", "B", "C", "D").contains(correctAnswer)) {
+            String normalizedCorrectAnswer = correctAnswer.toUpperCase(Locale.ROOT);
+            if (!List.of("A", "B", "C", "D").contains(normalizedCorrectAnswer)) {
                 throw new BusinessException("单选题正确答案只允许为A、B、C、D");
+            }
+            return;
+        }
+        if (QUESTION_TYPE_BLANK.equals(questionType) || QUESTION_TYPE_SUBJECTIVE.equals(questionType)) {
+            if (StringUtils.hasText(optionA) || StringUtils.hasText(optionB)
+                    || StringUtils.hasText(optionC) || StringUtils.hasText(optionD)) {
+                throw new BusinessException(QUESTION_TYPE_SUBJECTIVE.equals(questionType)
+                        ? "主观题不允许填写选项"
+                        : "填空题不允许填写选项");
+            }
+            if (!StringUtils.hasText(correctAnswer)) {
+                throw new BusinessException(QUESTION_TYPE_SUBJECTIVE.equals(questionType)
+                        ? "主观题参考答案不能为空"
+                        : "填空题正确答案不能为空");
             }
             return;
         }
@@ -306,7 +366,8 @@ public class QuestionServiceImpl implements QuestionService {
         if (!JUDGE_OPTION_A.equals(optionA.trim()) || !JUDGE_OPTION_B.equals(optionB.trim())) {
             throw new BusinessException("判断题选项必须固定为A=正确，B=错误");
         }
-        if (!List.of("A", "B").contains(correctAnswer)) {
+        String normalizedCorrectAnswer = correctAnswer.toUpperCase(Locale.ROOT);
+        if (!List.of("A", "B").contains(normalizedCorrectAnswer)) {
             throw new BusinessException("判断题正确答案只允许为A或B");
         }
     }
@@ -403,6 +464,7 @@ public class QuestionServiceImpl implements QuestionService {
     private void importQuestionRecord(Long teacherId, Map<String, String> cells, Map<String, List<Chapter>> chapterMap) {
         Long chapterId = resolveImportChapterId(cells, chapterMap);
         String questionType = normalizeImportedQuestionType(getRequiredImportCell(cells, "题型"));
+        String difficulty = getRequiredImportCell(cells, "难度");
         String stem = getRequiredImportCell(cells, "题干");
         String optionA = getImportCell(cells, "选项A");
         String optionB = getImportCell(cells, "选项B");
@@ -410,10 +472,9 @@ public class QuestionServiceImpl implements QuestionService {
         String optionD = getImportCell(cells, "选项D");
         String correctAnswer = normalizeImportedCorrectAnswer(questionType, getRequiredImportCell(cells, "正确答案"));
         String analysis = getRequiredImportCell(cells, "解析");
-        BigDecimal score = parseImportedScore(getRequiredImportCell(cells, "分值"));
 
         Question question = new Question();
-        fillQuestion(question, teacherId, chapterId, questionType, stem, optionA, optionB, optionC, optionD, correctAnswer, analysis, score);
+        fillQuestion(question, teacherId, chapterId, questionType, difficulty, stem, optionA, optionB, optionC, optionD, correctAnswer, analysis);
         LocalDateTime now = LocalDateTime.now();
         question.setCreateTime(now);
         question.setUpdateTime(now);
@@ -463,16 +524,31 @@ public class QuestionServiceImpl implements QuestionService {
         if ("judge".equals(normalized) || "判断".equals(normalized) || "判断题".equals(normalized)) {
             return QUESTION_TYPE_JUDGE;
         }
-        throw new BusinessException("题型只允许为SINGLE、JUDGE、单选题或判断题");
+        if ("blank".equals(normalized) || "填空".equals(normalized) || "填空题".equals(normalized)) {
+            return QUESTION_TYPE_BLANK;
+        }
+        if ("subjective".equals(normalized) || "\u4e3b\u89c2".equals(normalized) || "\u4e3b\u89c2\u9898".equals(normalized)) {
+            return QUESTION_TYPE_SUBJECTIVE;
+        }
+        throw new BusinessException("题型只允许为SINGLE、JUDGE、BLANK、SUBJECTIVE、单选题、判断题、填空题或主观题");
     }
 
     private String normalizeImportedCorrectAnswer(String questionType, String rawCorrectAnswer) {
+        String normalizedText = rawCorrectAnswer == null ? "" : rawCorrectAnswer.trim();
         String normalized = normalizeImportToken(rawCorrectAnswer).toUpperCase(Locale.ROOT);
         if (QUESTION_TYPE_SINGLE.equals(questionType)) {
             if (List.of("A", "B", "C", "D").contains(normalized)) {
                 return normalized;
             }
             throw new BusinessException("单选题正确答案只允许填写A、B、C、D");
+        }
+        if (QUESTION_TYPE_BLANK.equals(questionType) || QUESTION_TYPE_SUBJECTIVE.equals(questionType)) {
+            if (!StringUtils.hasText(normalizedText)) {
+                throw new BusinessException(QUESTION_TYPE_SUBJECTIVE.equals(questionType)
+                        ? "主观题参考答案不能为空"
+                        : "填空题正确答案不能为空");
+            }
+            return normalizedText;
         }
         if ("A".equals(normalized) || "正确".equals(normalized)) {
             return "A";
@@ -481,14 +557,6 @@ public class QuestionServiceImpl implements QuestionService {
             return "B";
         }
         throw new BusinessException("判断题正确答案只允许填写A、B、正确或错误");
-    }
-
-    private BigDecimal parseImportedScore(String rawScore) {
-        try {
-            return new BigDecimal(rawScore.trim());
-        } catch (NumberFormatException ex) {
-            throw new BusinessException("分值格式不正确");
-        }
     }
 
     private String buildImportRowErrorMessage(long rowNumber, String message) {
@@ -500,6 +568,7 @@ public class QuestionServiceImpl implements QuestionService {
         return switch (normalized) {
             case "章节标题", "章节", "chaptertitle", "chaptername" -> "章节标题";
             case "题型", "questiontype" -> "题型";
+            case "难度", "difficulty" -> "难度";
             case "题干", "stem" -> "题干";
             case "选项a", "optiona" -> "选项A";
             case "选项b", "optionb" -> "选项B";
@@ -507,7 +576,6 @@ public class QuestionServiceImpl implements QuestionService {
             case "选项d", "optiond" -> "选项D";
             case "正确答案", "correctanswer" -> "正确答案";
             case "解析", "analysis" -> "解析";
-            case "分值", "score" -> "分值";
             default -> null;
         };
     }
@@ -541,6 +609,7 @@ public class QuestionServiceImpl implements QuestionService {
                 question.getChapterId(),
                 question.getTeacherId(),
                 question.getQuestionType(),
+                question.getDifficulty(),
                 question.getStem(),
                 question.getOptionA(),
                 question.getOptionB(),

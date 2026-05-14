@@ -6,6 +6,7 @@ import com.xxx.discretelearning.dto.ChangePasswordRequest;
 import com.xxx.discretelearning.dto.LoginRequest;
 import com.xxx.discretelearning.dto.RegisterRequest;
 import com.xxx.discretelearning.dto.UpdateProfileRequest;
+import com.xxx.discretelearning.service.AssignmentImageStorageService;
 import com.xxx.discretelearning.service.AuthService;
 import com.xxx.discretelearning.vo.LoginVO;
 import com.xxx.discretelearning.vo.RegisterVO;
@@ -18,7 +19,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -27,9 +30,12 @@ import java.util.List;
 public class AuthController {
 
     private final AuthService authService;
+    private final AssignmentImageStorageService assignmentImageStorageService;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService,
+                          AssignmentImageStorageService assignmentImageStorageService) {
         this.authService = authService;
+        this.assignmentImageStorageService = assignmentImageStorageService;
     }
 
     @PostMapping("/login")
@@ -55,6 +61,12 @@ public class AuthController {
     @PutMapping("/me")
     public Result<UserMeVO> updateProfile(HttpServletRequest request, @Valid @RequestBody UpdateProfileRequest updateProfileRequest) {
         return Result.success(authService.updateProfile(getLoginUserId(request), updateProfileRequest));
+    }
+
+    @PostMapping("/avatar")
+    public Result<UserMeVO> uploadAvatar(HttpServletRequest request, @RequestParam("file") MultipartFile file) {
+        String avatarUrl = assignmentImageStorageService.storeUserAvatar(file);
+        return Result.success(authService.updateAvatar(getLoginUserId(request), avatarUrl));
     }
 
     @PutMapping("/password")

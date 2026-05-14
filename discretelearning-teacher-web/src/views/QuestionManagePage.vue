@@ -26,11 +26,13 @@
         <el-select v-model="filters.questionType" clearable placeholder="按题型筛选" class="toolbar-select">
           <el-option label="单选题" value="SINGLE" />
           <el-option label="判断题" value="JUDGE" />
+          <el-option label="填空题" value="BLANK" />
+          <el-option label="主观题" value="SUBJECTIVE" />
         </el-select>
-        <el-select v-model="filters.score" clearable placeholder="按分值筛选" class="toolbar-select">
-          <el-option label="2 分" :value="2" />
-          <el-option label="3 分" :value="3" />
-          <el-option label="5 分" :value="5" />
+        <el-select v-model="filters.difficulty" clearable placeholder="按难度筛选" class="toolbar-select">
+          <el-option label="简单" value="EASY" />
+          <el-option label="中等" value="MEDIUM" />
+          <el-option label="困难" value="HARD" />
         </el-select>
         <el-input
           v-model="filters.keyword"
@@ -46,8 +48,15 @@
       <el-table v-loading="loading" :data="pagedQuestionList" border>
         <el-table-column label="题型" width="100" align="center">
           <template #default="{ row }">
-            <el-tag :type="row.questionType === 'SINGLE' ? 'primary' : 'success'">
-              {{ row.questionType === 'SINGLE' ? '单选题' : '判断题' }}
+            <el-tag :type="getQuestionTypeTagType(row.questionType)">
+              {{ getQuestionTypeText(row.questionType) }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="难度" width="90" align="center">
+          <template #default="{ row }">
+            <el-tag :type="getDifficultyTagType(row.difficulty)">
+              {{ getDifficultyText(row.difficulty) }}
             </el-tag>
           </template>
         </el-table-column>
@@ -57,7 +66,7 @@
             {{ getChapterTitle(row.chapterId) }}
           </template>
         </el-table-column>
-        <el-table-column label="正确答案" width="110" align="center">
+        <el-table-column label="正确答案" min-width="150" show-overflow-tooltip>
           <template #default="{ row }">
             {{ getAnswerText(row) }}
           </template>
@@ -111,6 +120,8 @@
             <el-radio-group v-model="form.questionType" @change="handleQuestionTypeChange">
               <el-radio value="SINGLE">单选题</el-radio>
               <el-radio value="JUDGE">判断题</el-radio>
+              <el-radio value="BLANK">填空题</el-radio>
+              <el-radio value="SUBJECTIVE">主观题</el-radio>
             </el-radio-group>
           </el-form-item>
         </div>
@@ -126,7 +137,7 @@
           />
         </el-form-item>
 
-        <div class="option-grid">
+        <div v-if="form.questionType === 'SINGLE' || form.questionType === 'JUDGE'" class="option-grid">
           <el-form-item label="选项 A" required>
             <el-input v-model="form.optionA" :disabled="form.questionType === 'JUDGE'" placeholder="请输入选项 A" />
           </el-form-item>
@@ -143,15 +154,20 @@
 
         <div class="form-grid">
           <el-form-item label="正确答案" required>
-            <el-select v-model="form.correctAnswer" placeholder="请选择正确答案">
+            <el-input
+              v-if="form.questionType === 'BLANK' || form.questionType === 'SUBJECTIVE'"
+              v-model="form.correctAnswer"
+              :placeholder="form.questionType === 'SUBJECTIVE' ? '请输入主观题参考答案' : '请输入填空题正确答案'"
+            />
+            <el-select v-else v-model="form.correctAnswer" placeholder="请选择正确答案">
               <el-option v-for="item in answerOptions" :key="item.value" :label="item.label" :value="item.value" />
             </el-select>
           </el-form-item>
-          <el-form-item label="分值" required>
-            <el-select v-model="form.score" placeholder="请选择分值">
-              <el-option label="2 分" :value="2" />
-              <el-option label="3 分" :value="3" />
-              <el-option label="5 分" :value="5" />
+          <el-form-item label="难度" required>
+            <el-select v-model="form.difficulty" placeholder="请选择难度">
+              <el-option label="简单" value="EASY" />
+              <el-option label="中等" value="MEDIUM" />
+              <el-option label="困难" value="HARD" />
             </el-select>
           </el-form-item>
         </div>
@@ -180,8 +196,10 @@
       <el-form label-position="top">
         <div class="import-help">
           <div>支持 `CSV`、`Excel xlsx`，模板第一列为 `章节标题`。</div>
-          <div>系统会按章节标题自动匹配章节；当前分值统一使用 `2/3/5` 三档。</div>
+          <div>系统会按章节标题自动匹配章节；难度支持 `EASY/MEDIUM/HARD` 或 `简单/中等/困难`。</div>
           <div>判断题固定为 `A=正确`、`B=错误`。</div>
+          <div>填空题无需填写选项列，正确答案直接写在 `正确答案` 列。</div>
+          <div>主观题题型填写 `SUBJECTIVE` 或 `主观题`，选项列留空，参考答案写在 `正确答案` 列。</div>
         </div>
         <el-form-item label="Excel/CSV 文件" required>
           <input
@@ -191,7 +209,7 @@
             accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             @change="handleImportFileChange"
           />
-          <div class="import-file-tip">模板列顺序：章节标题、题型、题干、选项A、选项B、选项C、选项D、正确答案、解析、分值</div>
+          <div class="import-file-tip">模板列顺序：章节标题、题型、难度、题干、选项A、选项B、选项C、选项D、正确答案、解析</div>
           <div v-if="importFileName" class="import-file-name">已选择：{{ importFileName }}</div>
         </el-form-item>
         <div v-if="importResult" class="import-result">
@@ -227,27 +245,27 @@ import { formatDateTime } from '../utils/format'
 
 interface AnswerOption {
   label: string
-  value: 'A' | 'B' | 'C' | 'D'
+  value: string
 }
 
 interface QuestionFilters {
   chapterId: string
-  questionType: '' | 'SINGLE' | 'JUDGE'
-  score: '' | number
+  questionType: '' | 'SINGLE' | 'JUDGE' | 'BLANK' | 'SUBJECTIVE'
+  difficulty: '' | 'EASY' | 'MEDIUM' | 'HARD'
   keyword: string
 }
 
 interface QuestionFormState {
   chapterId: string
-  questionType: 'SINGLE' | 'JUDGE'
+  questionType: 'SINGLE' | 'JUDGE' | 'BLANK' | 'SUBJECTIVE'
+  difficulty: 'EASY' | 'MEDIUM' | 'HARD'
   stem: string
   optionA: string
   optionB: string
   optionC: string
   optionD: string
-  correctAnswer: 'A' | 'B' | 'C' | 'D'
+  correctAnswer: string
   analysis: string
-  score: number
 }
 
 interface RawTeacherQuestionItem {
@@ -255,6 +273,7 @@ interface RawTeacherQuestionItem {
   chapterId?: string | number
   teacherId?: string | number
   questionType?: string | null
+  difficulty?: string | null
   stem?: string | null
   optionA?: string | null
   optionB?: string | null
@@ -286,13 +305,14 @@ const size = ref(10)
 const filters = reactive<QuestionFilters>({
   chapterId: '',
   questionType: '',
-  score: '',
+  difficulty: '',
   keyword: '',
 })
 
 const form = reactive<QuestionFormState>({
   chapterId: '',
   questionType: 'SINGLE',
+  difficulty: 'MEDIUM',
   stem: '',
   optionA: '',
   optionB: '',
@@ -300,10 +320,12 @@ const form = reactive<QuestionFormState>({
   optionD: '',
   correctAnswer: 'A',
   analysis: '',
-  score: 5,
 })
 
 const answerOptions = computed<AnswerOption[]>(() => {
+  if (form.questionType === 'BLANK') {
+    return []
+  }
   if (form.questionType === 'JUDGE') {
     return [
       { label: 'A（正确）', value: 'A' },
@@ -324,11 +346,20 @@ const pagedQuestionList = computed(() => {
 })
 
 function normalizeQuestion(item: RawTeacherQuestionItem): TeacherQuestionItem {
+  const rawQuestionType =
+    item.questionType === 'JUDGE' || item.questionType === 'BLANK' || item.questionType === 'SUBJECTIVE'
+      ? item.questionType
+      : 'SINGLE'
+  const rawDifficulty =
+    item.difficulty === 'EASY' || item.difficulty === 'HARD'
+      ? item.difficulty
+      : 'MEDIUM'
   return {
     id: String(item.id),
     chapterId: item.chapterId == null ? '' : String(item.chapterId),
     teacherId: item.teacherId == null ? '' : String(item.teacherId),
-    questionType: item.questionType === 'JUDGE' ? 'JUDGE' : 'SINGLE',
+    questionType: rawQuestionType,
+    difficulty: rawDifficulty,
     stem: item.stem ?? '',
     optionA: item.optionA ?? '',
     optionB: item.optionB ?? '',
@@ -346,6 +377,7 @@ function resetForm(): void {
   editingQuestionId.value = ''
   form.chapterId = ''
   form.questionType = 'SINGLE'
+  form.difficulty = 'MEDIUM'
   form.stem = ''
   form.optionA = ''
   form.optionB = ''
@@ -353,10 +385,9 @@ function resetForm(): void {
   form.optionD = ''
   form.correctAnswer = 'A'
   form.analysis = ''
-  form.score = 5
 }
 
-function handleQuestionTypeChange(value: 'SINGLE' | 'JUDGE'): void {
+function handleQuestionTypeChange(value: 'SINGLE' | 'JUDGE' | 'BLANK' | 'SUBJECTIVE'): void {
   if (value === 'JUDGE') {
     form.optionA = '正确'
     form.optionB = '错误'
@@ -365,6 +396,15 @@ function handleQuestionTypeChange(value: 'SINGLE' | 'JUDGE'): void {
     if (form.correctAnswer !== 'A' && form.correctAnswer !== 'B') {
       form.correctAnswer = 'A'
     }
+    return
+  }
+
+  if (value === 'BLANK' || value === 'SUBJECTIVE') {
+    form.optionA = ''
+    form.optionB = ''
+    form.optionC = ''
+    form.optionD = ''
+    form.correctAnswer = ''
     return
   }
 
@@ -395,14 +435,14 @@ function openEditDialog(row: TeacherQuestionItem): void {
   editingQuestionId.value = row.id
   form.chapterId = row.chapterId
   form.questionType = row.questionType
+  form.difficulty = row.difficulty
   form.stem = row.stem
   form.optionA = row.optionA
   form.optionB = row.optionB
   form.optionC = row.optionC
   form.optionD = row.optionD
-  form.correctAnswer = row.correctAnswer as 'A' | 'B' | 'C' | 'D'
+  form.correctAnswer = row.correctAnswer
   form.analysis = row.analysis
-  form.score = Number(row.score || 0)
   dialogVisible.value = true
 }
 
@@ -410,9 +450,58 @@ function getChapterTitle(chapterId: string): string {
   return chapterOptions.value.find((item) => String(item.id) === chapterId)?.title ?? '-'
 }
 
+function getQuestionTypeText(questionType: TeacherQuestionItem['questionType']): string {
+  if (questionType === 'JUDGE') {
+    return '判断题'
+  }
+  if (questionType === 'BLANK') {
+    return '填空题'
+  }
+  if (questionType === 'SUBJECTIVE') {
+    return '主观题'
+  }
+  return '单选题'
+}
+
+function getQuestionTypeTagType(questionType: TeacherQuestionItem['questionType']): 'primary' | 'success' | 'warning' | 'info' {
+  if (questionType === 'JUDGE') {
+    return 'success'
+  }
+  if (questionType === 'BLANK') {
+    return 'warning'
+  }
+  if (questionType === 'SUBJECTIVE') {
+    return 'info'
+  }
+  return 'primary'
+}
+
+function getDifficultyText(difficulty: TeacherQuestionItem['difficulty']): string {
+  if (difficulty === 'EASY') {
+    return '简单'
+  }
+  if (difficulty === 'HARD') {
+    return '困难'
+  }
+  return '中等'
+}
+
+function getDifficultyTagType(difficulty: TeacherQuestionItem['difficulty']): 'success' | 'warning' | 'danger' {
+  if (difficulty === 'EASY') {
+    return 'success'
+  }
+  if (difficulty === 'HARD') {
+    return 'danger'
+  }
+  return 'warning'
+}
+
 function getAnswerText(row: TeacherQuestionItem): string {
   if (row.questionType === 'JUDGE') {
     return row.correctAnswer === 'A' ? '正确' : '错误'
+  }
+  if (row.questionType === 'SUBJECTIVE') {
+    return row.correctAnswer || '-'
   }
   return row.correctAnswer
 }
@@ -472,7 +561,7 @@ async function loadQuestions(): Promise<void> {
       params: {
         chapterId: filters.chapterId || undefined,
         questionType: filters.questionType || undefined,
-        score: filters.score || undefined,
+        difficulty: filters.difficulty || undefined,
         keyword: filters.keyword.trim() || undefined,
       },
     })
@@ -515,9 +604,16 @@ function validateForm(): boolean {
     ElMessage.warning('请输入解析')
     return false
   }
-  if (form.score <= 0) {
-    ElMessage.warning('分值必须大于 0')
-    return false
+  if (form.questionType === 'BLANK' || form.questionType === 'SUBJECTIVE') {
+    form.optionA = ''
+    form.optionB = ''
+    form.optionC = ''
+    form.optionD = ''
+    if (!form.correctAnswer.trim()) {
+      ElMessage.warning(form.questionType === 'SUBJECTIVE' ? '请填写主观题参考答案' : '请填写填空题正确答案')
+      return false
+    }
+    return true
   }
   if (form.questionType === 'SINGLE') {
     if (!form.optionA.trim() || !form.optionB.trim() || !form.optionC.trim() || !form.optionD.trim()) {
@@ -546,14 +642,14 @@ async function handleSubmit(): Promise<void> {
   const payload: TeacherQuestionPayload = {
     chapterId: form.chapterId,
     questionType: form.questionType,
+    difficulty: form.difficulty,
     stem: form.stem.trim(),
     optionA: form.optionA.trim(),
     optionB: form.optionB.trim(),
     optionC: form.questionType === 'SINGLE' ? form.optionC.trim() : '',
     optionD: form.questionType === 'SINGLE' ? form.optionD.trim() : '',
-    correctAnswer: form.correctAnswer,
+    correctAnswer: form.correctAnswer.trim(),
     analysis: form.analysis.trim(),
-    score: Number(form.score),
   }
 
   saving.value = true

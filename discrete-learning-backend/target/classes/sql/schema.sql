@@ -10,12 +10,17 @@ CREATE TABLE IF NOT EXISTS `sys_user` (
   `username` VARCHAR(50) NOT NULL,
   `password` VARCHAR(100) NOT NULL,
   `real_name` VARCHAR(50) NOT NULL,
+  `nickname` VARCHAR(50) DEFAULT NULL COMMENT '昵称',
   `role` ENUM('STUDENT', 'TEACHER') NOT NULL,
   `phone` VARCHAR(20) DEFAULT NULL,
   `email` VARCHAR(100) DEFAULT NULL,
+  `avatar_url` VARCHAR(500) DEFAULT NULL,
+  `class_id` BIGINT DEFAULT NULL,
+  `class_join_time` DATETIME DEFAULT NULL,
   `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_sys_user_username` (`username`)
+  UNIQUE KEY `uk_sys_user_username` (`username`),
+  KEY `idx_sys_user_class_id` (`class_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- 2) 班级表
@@ -30,31 +35,13 @@ CREATE TABLE IF NOT EXISTS `class_info` (
     FOREIGN KEY (`teacher_id`) REFERENCES `sys_user` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- 3) 班级成员表
-CREATE TABLE IF NOT EXISTS `class_member` (
-  `id` BIGINT NOT NULL,
-  `class_id` BIGINT NOT NULL,
-  `student_id` BIGINT NOT NULL,
-  `join_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_class_member_class_student` (`class_id`, `student_id`),
-  KEY `idx_class_member_student_id` (`student_id`),
-  CONSTRAINT `fk_class_member_class`
-    FOREIGN KEY (`class_id`) REFERENCES `class_info` (`id`),
-  CONSTRAINT `fk_class_member_student`
-    FOREIGN KEY (`student_id`) REFERENCES `sys_user` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-
--- 4) 章节表
+-- 3) 章节表
 CREATE TABLE IF NOT EXISTS `chapter` (
   `id` BIGINT NOT NULL,
   `title` VARCHAR(100) NOT NULL,
   `content` TEXT NOT NULL,
   `sort_no` INT NOT NULL DEFAULT 0,
   `teacher_id` BIGINT NOT NULL,
-  `video_title` VARCHAR(100) DEFAULT NULL COMMENT '视频标题',
-  `video_url` VARCHAR(500) DEFAULT NULL COMMENT '视频链接',
-  `video_desc` VARCHAR(255) DEFAULT NULL COMMENT '视频说明',
   `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `update_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
@@ -63,7 +50,48 @@ CREATE TABLE IF NOT EXISTS `chapter` (
     FOREIGN KEY (`teacher_id`) REFERENCES `sys_user` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+-- 4) 章节资源表：一个章节可挂多个视频/文档资源
+CREATE TABLE IF NOT EXISTS `chapter_resource` (
+  `id` BIGINT NOT NULL,
+  `chapter_id` BIGINT NOT NULL,
+  `resource_type` VARCHAR(20) NOT NULL DEFAULT 'VIDEO',
+  `title` VARCHAR(100) NOT NULL,
+  `resource_url` VARCHAR(500) NOT NULL,
+  `resource_desc` VARCHAR(255) DEFAULT NULL,
+  `sort_no` INT NOT NULL DEFAULT 0,
+  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_chapter_resource_chapter_id` (`chapter_id`),
+  CONSTRAINT `fk_chapter_resource_chapter`
+    FOREIGN KEY (`chapter_id`) REFERENCES `chapter` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 -- 5) 作业表
+-- 5) Student video progress
+CREATE TABLE IF NOT EXISTS `student_video_progress` (
+  `id` BIGINT NOT NULL,
+  `student_id` BIGINT NOT NULL,
+  `chapter_id` BIGINT NOT NULL,
+  `resource_id` BIGINT NOT NULL,
+  `current_seconds` INT NOT NULL DEFAULT 0,
+  `duration_seconds` INT NOT NULL DEFAULT 0,
+  `progress_percent` INT NOT NULL DEFAULT 0,
+  `status` ENUM('NOT_STARTED', 'WATCHING', 'FINISHED') NOT NULL DEFAULT 'NOT_STARTED',
+  `last_watch_time` DATETIME DEFAULT NULL,
+  `finish_time` DATETIME DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_student_video_progress` (`student_id`, `resource_id`),
+  KEY `idx_student_video_progress_chapter_id` (`chapter_id`),
+  KEY `idx_student_video_progress_resource_id` (`resource_id`),
+  CONSTRAINT `fk_student_video_progress_student`
+    FOREIGN KEY (`student_id`) REFERENCES `sys_user` (`id`),
+  CONSTRAINT `fk_student_video_progress_chapter`
+    FOREIGN KEY (`chapter_id`) REFERENCES `chapter` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_student_video_progress_resource`
+    FOREIGN KEY (`resource_id`) REFERENCES `chapter_resource` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 CREATE TABLE IF NOT EXISTS `assignment` (
   `id` BIGINT NOT NULL,
   `class_id` BIGINT NOT NULL,
@@ -117,7 +145,8 @@ CREATE TABLE IF NOT EXISTS `question` (
   `id` BIGINT NOT NULL,
   `chapter_id` BIGINT NOT NULL,
   `teacher_id` BIGINT NOT NULL,
-  `question_type` ENUM('SINGLE', 'JUDGE') NOT NULL,
+  `question_type` ENUM('SINGLE', 'JUDGE', 'BLANK', 'SUBJECTIVE') NOT NULL,
+  `difficulty` ENUM('EASY', 'MEDIUM', 'HARD') NOT NULL DEFAULT 'MEDIUM',
   `stem` TEXT NOT NULL,
   `option_a` VARCHAR(255) DEFAULT NULL,
   `option_b` VARCHAR(255) DEFAULT NULL,
@@ -182,7 +211,7 @@ CREATE TABLE IF NOT EXISTS `exam_record` (
   `start_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `deadline_time` DATETIME NOT NULL,
   `submit_time` DATETIME NULL DEFAULT NULL,
-  `status` ENUM('IN_PROGRESS', 'SUBMITTED') NOT NULL DEFAULT 'IN_PROGRESS',
+  `status` ENUM('IN_PROGRESS', 'SUBMITTED', 'GRADED') NOT NULL DEFAULT 'IN_PROGRESS',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_exam_record_paper_student` (`paper_id`, `student_id`),
   KEY `idx_exam_record_student_id` (`student_id`),
@@ -198,15 +227,22 @@ CREATE TABLE IF NOT EXISTS `exam_answer` (
   `record_id` BIGINT NOT NULL,
   `question_id` BIGINT NOT NULL,
   `student_answer` TEXT NOT NULL,
+  `image_urls` TEXT DEFAULT NULL,
   `is_correct` TINYINT NOT NULL DEFAULT 0,
   `score` DECIMAL(5,2) NOT NULL DEFAULT 0.00,
+  `comment` TEXT DEFAULT NULL,
+  `graded_by` BIGINT DEFAULT NULL,
+  `graded_time` DATETIME DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_exam_answer_record_id` (`record_id`),
   KEY `idx_exam_answer_question_id` (`question_id`),
+  KEY `idx_exam_answer_graded_by` (`graded_by`),
   CONSTRAINT `fk_exam_answer_record`
     FOREIGN KEY (`record_id`) REFERENCES `exam_record` (`id`),
   CONSTRAINT `fk_exam_answer_question`
-    FOREIGN KEY (`question_id`) REFERENCES `question` (`id`)
+    FOREIGN KEY (`question_id`) REFERENCES `question` (`id`),
+  CONSTRAINT `fk_exam_answer_graded_by`
+    FOREIGN KEY (`graded_by`) REFERENCES `sys_user` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- 12) 私信表
@@ -232,32 +268,19 @@ CREATE TABLE IF NOT EXISTS `private_message` (
 -- 13) 论坛帖子表
 CREATE TABLE IF NOT EXISTS `forum_post` (
   `id` BIGINT NOT NULL,
+  `parent_id` BIGINT DEFAULT NULL,
   `user_id` BIGINT NOT NULL,
-  `title` VARCHAR(100) NOT NULL,
+  `title` VARCHAR(100) DEFAULT NULL,
   `post_type` ENUM('STUDY', 'HELP', 'EXAM', 'EXPERIENCE') NOT NULL DEFAULT 'STUDY',
   `content` TEXT NOT NULL,
   `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `update_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   `is_deleted` TINYINT NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
+  KEY `idx_forum_post_parent_id` (`parent_id`),
   KEY `idx_forum_post_user_id` (`user_id`),
+  CONSTRAINT `fk_forum_post_parent`
+    FOREIGN KEY (`parent_id`) REFERENCES `forum_post` (`id`),
   CONSTRAINT `fk_forum_post_user`
-    FOREIGN KEY (`user_id`) REFERENCES `sys_user` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-
--- 14) 论坛回复表
-CREATE TABLE IF NOT EXISTS `forum_reply` (
-  `id` BIGINT NOT NULL,
-  `post_id` BIGINT NOT NULL,
-  `user_id` BIGINT NOT NULL,
-  `content` TEXT NOT NULL,
-  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `is_deleted` TINYINT NOT NULL DEFAULT 0,
-  PRIMARY KEY (`id`),
-  KEY `idx_forum_reply_post_id` (`post_id`),
-  KEY `idx_forum_reply_user_id` (`user_id`),
-  CONSTRAINT `fk_forum_reply_post`
-    FOREIGN KEY (`post_id`) REFERENCES `forum_post` (`id`),
-  CONSTRAINT `fk_forum_reply_user`
     FOREIGN KEY (`user_id`) REFERENCES `sys_user` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

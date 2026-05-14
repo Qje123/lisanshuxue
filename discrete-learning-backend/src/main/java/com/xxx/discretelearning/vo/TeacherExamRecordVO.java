@@ -16,4 +16,5 @@ public class TeacherExamRecordVO {
     private BigDecimal totalScore;
     private BigDecimal paperTotalScore;
     private LocalDateTime submitTime;
+    private String status;
 }

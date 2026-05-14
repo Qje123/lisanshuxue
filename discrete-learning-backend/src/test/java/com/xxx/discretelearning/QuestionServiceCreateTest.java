@@ -54,6 +54,7 @@ class QuestionServiceCreateTest {
         TeacherQuestionCreateRequest request = new TeacherQuestionCreateRequest();
         request.setChapterId(chapter.getId());
         request.setQuestionType("SINGLE");
+        request.setDifficulty("MEDIUM");
         request.setStem("测试题：A∩B 等于？");
         request.setOptionA("1");
         request.setOptionB("2");
@@ -80,6 +81,7 @@ class QuestionServiceCreateTest {
                 {
                   "chapterId": %d,
                   "questionType": "SINGLE",
+                  "difficulty": "MEDIUM",
                   "stem": "控制器测试题",
                   "optionA": "1",
                   "optionB": "2",

@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="page-card">
     <div class="page-header">
       <div class="page-header-main">
@@ -13,8 +13,7 @@
       <div class="page-actions">
         <el-input
           v-model="keyword"
-          placeholder="请输入姓名或账号"
-          clearable
+          placeholder="请输入姓名或账号"`r`n          clearable
           class="search-input"
           @keyup.enter="loadContacts"
         />
@@ -25,9 +24,14 @@
 
     <el-card shadow="never">
       <el-table v-loading="loading" :data="pagedContactList" border empty-text="暂无可联系对象">
-        <el-table-column label="姓名" min-width="160">
+        <el-table-column label="姓名" min-width="180">
           <template #default="{ row }">
-            {{ row.realName || '-' }}
+            <div class="contact-cell">
+              <el-avatar :size="32" :src="row.avatarUrl">
+                {{ getMessageAvatarFallback(resolveMessageDisplayName(row.realName, row.username)) }}
+              </el-avatar>
+              <span>{{ row.realName || '-' }}</span>
+            </div>
           </template>
         </el-table-column>
         <el-table-column prop="username" label="账号" min-width="160" />
@@ -68,7 +72,12 @@ import { Refresh, Search } from '@element-plus/icons-vue'
 import request from '../utils/request'
 import type { ApiResponse } from '../types/auth'
 import type { MessageContactItem, RawMessageContactItem } from '../types/message'
-import { getMessageRoleText, normalizeMessageContact, resolveMessageDisplayName } from '../utils/message'
+import {
+  getMessageAvatarFallback,
+  getMessageRoleText,
+  normalizeMessageContact,
+  resolveMessageDisplayName,
+} from '../utils/message'
 
 const router = useRouter()
 const loading = ref(false)
@@ -129,6 +138,7 @@ function goChat(item: MessageContactItem): void {
       name: resolveMessageDisplayName(item.realName, item.username),
       username: item.username,
       role: item.role,
+      avatarUrl: item.avatarUrl,
     },
   })
 }
@@ -204,4 +214,13 @@ onMounted(() => {
   justify-content: flex-end;
   margin-top: 20px;
 }
+
+.contact-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
 </style>
+
+
+

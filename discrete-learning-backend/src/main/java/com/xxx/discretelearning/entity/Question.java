@@ -25,6 +25,8 @@ public class Question {
     @TableField("question_type")
     private String questionType;
 
+    private String difficulty;
+
     private String stem;
 
     @TableField("option_a")

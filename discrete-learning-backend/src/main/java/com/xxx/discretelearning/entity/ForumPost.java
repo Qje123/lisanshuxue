@@ -15,6 +15,9 @@ public class ForumPost {
     @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
+    @TableField("parent_id")
+    private Long parentId;
+
     @TableField("user_id")
     private Long userId;
 

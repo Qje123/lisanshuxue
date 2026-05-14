@@ -8,10 +8,8 @@ import com.xxx.discretelearning.dto.LoginRequest;
 import com.xxx.discretelearning.dto.RegisterRequest;
 import com.xxx.discretelearning.dto.UpdateProfileRequest;
 import com.xxx.discretelearning.entity.ClassInfo;
-import com.xxx.discretelearning.entity.ClassMember;
 import com.xxx.discretelearning.entity.SysUser;
 import com.xxx.discretelearning.mapper.ClassInfoMapper;
-import com.xxx.discretelearning.mapper.ClassMemberMapper;
 import com.xxx.discretelearning.mapper.SysUserMapper;
 import com.xxx.discretelearning.service.AuthService;
 import com.xxx.discretelearning.utils.JwtUtils;
@@ -19,6 +17,7 @@ import com.xxx.discretelearning.vo.LoginVO;
 import com.xxx.discretelearning.vo.RegisterVO;
 import com.xxx.discretelearning.vo.TeacherClassOptionVO;
 import com.xxx.discretelearning.vo.UserMeVO;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,20 +30,20 @@ public class AuthServiceImpl implements AuthService {
 
     private final SysUserMapper sysUserMapper;
     private final ClassInfoMapper classInfoMapper;
-    private final ClassMemberMapper classMemberMapper;
     private final JwtUtils jwtUtils;
     private final PasswordEncoder passwordEncoder;
+    private final String teacherInviteCode;
 
     public AuthServiceImpl(SysUserMapper sysUserMapper,
                            ClassInfoMapper classInfoMapper,
-                           ClassMemberMapper classMemberMapper,
                            JwtUtils jwtUtils,
-                           PasswordEncoder passwordEncoder) {
+                           PasswordEncoder passwordEncoder,
+                           @Value("${app.teacher.invite-code:TEACHER2026}") String teacherInviteCode) {
         this.sysUserMapper = sysUserMapper;
         this.classInfoMapper = classInfoMapper;
-        this.classMemberMapper = classMemberMapper;
         this.jwtUtils = jwtUtils;
         this.passwordEncoder = passwordEncoder;
+        this.teacherInviteCode = teacherInviteCode;
     }
 
     @Override
@@ -59,7 +58,7 @@ public class AuthServiceImpl implements AuthService {
             throw new BusinessException(Constants.UNAUTHORIZED_CODE, "用户名或密码错误");
         }
         String token = jwtUtils.generateToken(user.getId(), user.getRole());
-        return new LoginVO(token, user.getId(), user.getUsername(), user.getRealName(), user.getRole());
+        return new LoginVO(token, user.getId(), user.getUsername(), user.getRealName(), user.getNickname(), user.getRole(), user.getAvatarUrl());
     }
 
     @Override
@@ -70,26 +69,36 @@ public class AuthServiceImpl implements AuthService {
         if (exists != null && exists > 0) {
             throw new BusinessException("用户名已存在");
         }
-        ClassInfo classInfo = classInfoMapper.selectById(request.getClassId());
-        if (classInfo == null) {
-            throw new BusinessException("所选班级不存在");
-        }
 
+        LocalDateTime now = LocalDateTime.now();
         SysUser user = new SysUser();
         user.setUsername(request.getUsername());
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setRealName(request.getRealName());
-        user.setPhone(request.getPhone());
+        user.setPhone(normalizeOptionalValue(request.getPhone()));
         user.setEmail(normalizeOptionalValue(request.getEmail()));
-        user.setRole(Constants.ROLE_STUDENT);
-        user.setCreateTime(LocalDateTime.now());
-        sysUserMapper.insert(user);
+        user.setCreateTime(now);
 
-        ClassMember classMember = new ClassMember();
-        classMember.setClassId(classInfo.getId());
-        classMember.setStudentId(user.getId());
-        classMember.setJoinTime(LocalDateTime.now());
-        classMemberMapper.insert(classMember);
+        String role = normalizeRole(request.getRole());
+        if (Constants.ROLE_TEACHER.equals(role)) {
+            validateTeacherInviteCode(request.getTeacherInviteCode());
+            user.setRole(Constants.ROLE_TEACHER);
+            user.setClassId(null);
+            user.setClassJoinTime(null);
+        } else {
+            if (request.getClassId() == null) {
+                throw new BusinessException("classId不能为空");
+            }
+            ClassInfo classInfo = classInfoMapper.selectById(request.getClassId());
+            if (classInfo == null) {
+                throw new BusinessException("所选班级不存在");
+            }
+            user.setRole(Constants.ROLE_STUDENT);
+            user.setClassId(classInfo.getId());
+            user.setClassJoinTime(now);
+        }
+
+        sysUserMapper.insert(user);
 
         return new RegisterVO(user.getId(), user.getUsername(), user.getRealName(), user.getRole());
     }
@@ -110,7 +119,7 @@ public class AuthServiceImpl implements AuthService {
         if (user == null) {
             throw new BusinessException(Constants.UNAUTHORIZED_CODE, "用户不存在或登录状态失效");
         }
-        return new UserMeVO(user.getId(), user.getUsername(), user.getRealName(), user.getRole(), user.getPhone(), user.getEmail());
+        return toUserMeVO(user);
     }
 
     @Override
@@ -128,11 +137,25 @@ public class AuthServiceImpl implements AuthService {
 
         String phone = request.getPhone() == null ? "" : request.getPhone().trim();
         String email = request.getEmail() == null ? "" : request.getEmail().trim();
+        String nickname = request.getNickname() == null ? "" : request.getNickname().trim();
         user.setRealName(realName);
+        user.setNickname(nickname.isEmpty() ? null : nickname);
         user.setPhone(phone.isEmpty() ? null : phone);
         user.setEmail(email.isEmpty() ? null : email);
         sysUserMapper.updateById(user);
-        return new UserMeVO(user.getId(), user.getUsername(), user.getRealName(), user.getRole(), user.getPhone(), user.getEmail());
+        return toUserMeVO(user);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public UserMeVO updateAvatar(Long userId, String avatarUrl) {
+        SysUser user = sysUserMapper.selectById(userId);
+        if (user == null) {
+            throw new BusinessException(Constants.UNAUTHORIZED_CODE, "用户不存在或登录状态失效");
+        }
+        user.setAvatarUrl(normalizeOptionalValue(avatarUrl));
+        sysUserMapper.updateById(user);
+        return toUserMeVO(user);
     }
 
     @Override
@@ -160,5 +183,30 @@ public class AuthServiceImpl implements AuthService {
         }
         String normalized = value.trim();
         return normalized.isEmpty() ? null : normalized;
+    }
+
+    private String normalizeRole(String role) {
+        String normalized = normalizeOptionalValue(role);
+        return normalized == null ? Constants.ROLE_STUDENT : normalized;
+    }
+
+    private void validateTeacherInviteCode(String inviteCode) {
+        String normalizedInviteCode = normalizeOptionalValue(inviteCode);
+        if (teacherInviteCode == null || teacherInviteCode.isBlank()
+                || !teacherInviteCode.equals(normalizedInviteCode)) {
+            throw new BusinessException("教师邀请码错误");
+        }
+    }
+
+    private UserMeVO toUserMeVO(SysUser user) {
+        return new UserMeVO(
+                user.getId(),
+                user.getUsername(),
+                user.getRealName(),
+                user.getNickname(),
+                user.getRole(),
+                user.getPhone(),
+                user.getEmail(),
+                user.getAvatarUrl());
     }
 }

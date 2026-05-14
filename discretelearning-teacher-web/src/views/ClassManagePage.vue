@@ -22,7 +22,13 @@
       </div>
 
       <el-table v-loading="loading" :data="classList" border>
-        <el-table-column prop="className" label="班级名称" min-width="220" />
+        <el-table-column prop="className" label="班级名称" min-width="220">
+          <template #default="{ row }">
+            <span class="class-name-cell" title="双击编辑班级名称" @dblclick="handleClassNameDblClick(row)">
+              {{ row.className || '-' }}
+            </span>
+          </template>
+        </el-table-column>
         <el-table-column prop="teacherName" label="负责教师" min-width="140" />
         <el-table-column prop="studentCount" label="成员数" width="100" align="center" />
         <el-table-column label="创建时间" min-width="180">
@@ -30,9 +36,8 @@
             {{ formatDateTime(row.createTime) }}
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="280" fixed="right">
+        <el-table-column label="操作" width="220" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" @click="openEditDialog(row)">编辑</el-button>
             <el-button link type="primary" @click="goMembers(row)">查看成员</el-button>
             <el-popconfirm
               title="确定要删除该班级吗？仅未被使用的空班级允许删除，删除后不可恢复。"
@@ -167,6 +172,10 @@ function openEditDialog(row: TeacherClassItem): void {
   createDialogVisible.value = true
 }
 
+function handleClassNameDblClick(row: TeacherClassItem): void {
+  openEditDialog(row)
+}
+
 function resetCreateForm(): void {
   editingClassId.value = ''
   createForm.className = ''
@@ -287,6 +296,17 @@ onMounted(() => {
 
 .search-input {
   width: 320px;
+}
+
+.class-name-cell {
+  display: inline-flex;
+  max-width: 100%;
+  cursor: text;
+  color: #1f2937;
+}
+
+.class-name-cell:hover {
+  color: #1677ff;
 }
 
 .pagination-wrap {

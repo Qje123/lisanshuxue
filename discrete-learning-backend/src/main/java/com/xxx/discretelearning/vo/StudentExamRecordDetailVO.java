@@ -18,5 +18,6 @@ public class StudentExamRecordDetailVO {
     private BigDecimal paperTotalScore;
     private BigDecimal totalScore;
     private LocalDateTime submitTime;
+    private String status;
     private List<StudentExamAnswerDetailVO> answers;
 }

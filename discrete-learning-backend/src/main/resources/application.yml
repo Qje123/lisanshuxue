@@ -11,8 +11,8 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
   servlet:
     multipart:
-      max-file-size: 20MB
-      max-request-size: 20MB
+      max-file-size: 300MB
+      max-request-size: 300MB
 
 mybatis-plus:
   mapper-locations: classpath*:/mapper/**/*.xml
@@ -27,5 +27,18 @@ jwt:
   expire-millis: 86400000
 
 app:
+  teacher:
+    invite-code: ${TEACHER_INVITE_CODE:TEACHER2026}
   upload:
     assignment-image-dir: uploads/assignment-images
+    exam-answer-image-dir: uploads/exam-answer-images
+  oss:
+    endpoint: https://oss-cn-beijing.aliyuncs.com
+    bucket-name: lisanshuxue
+    public-base-url: https://lisanshuxue.oss-cn-beijing.aliyuncs.com
+    access-key-id: ${ALIYUN_OSS_ACCESS_KEY_ID:}
+    access-key-secret: ${ALIYUN_OSS_ACCESS_KEY_SECRET:}
+    assignment-image-prefix: assignment-images/
+    exam-image-prefix: exam-answer-images/
+    video-prefix: chapter-videos/
+    avatar-prefix: user-avatars/

@@ -5,6 +5,7 @@
         <div class="title-row">
           <el-button class="back-link" link type="primary" @click="goBack">返回会话列表</el-button>
           <div class="title-center">
+            <el-avatar :size="34" :src="counterpartAvatarUrl">{{ getMessageAvatarFallback(counterpartName) }}</el-avatar>
             <h2>{{ counterpartName }}</h2>
             <el-tag v-if="counterpartRole" size="small" type="info">{{ getMessageRoleText(counterpartRole) }}</el-tag>
           </div>
@@ -35,10 +36,26 @@
             class="message-row"
             :class="{ 'message-row--self': isSelfMessage(item) }"
           >
+            <el-avatar
+              v-if="!isSelfMessage(item)"
+              class="message-avatar"
+              :size="32"
+              :src="item.senderAvatarUrl || counterpartAvatarUrl"
+            >
+              {{ getMessageAvatarFallback(counterpartName) }}
+            </el-avatar>
             <div class="message-bubble" :class="{ 'message-bubble--self': isSelfMessage(item) }">
               <div class="message-content">{{ item.content }}</div>
               <div class="message-time">{{ formatDateTime(item.sendTime) }}</div>
             </div>
+            <el-avatar
+              v-if="isSelfMessage(item)"
+              class="message-avatar message-avatar--self"
+              :size="32"
+              :src="item.senderAvatarUrl || currentUserAvatarUrl"
+            >
+              {{ getMessageAvatarFallback(authStore.user?.realName || authStore.user?.username) }}
+            </el-avatar>
           </div>
         </div>
       </div>
@@ -82,6 +99,7 @@ import { formatDateTime } from '../utils/format'
 import {
   buildMessageChatItems,
   collectCounterpartMessageIds,
+  getMessageAvatarFallback,
   getMessageRoleText,
   normalizeMessageDetail,
   normalizeMessageList,
@@ -99,8 +117,10 @@ const counterpartId = ref('')
 const counterpartName = ref('私信')
 const counterpartUsername = ref('')
 const counterpartRole = ref('')
+const counterpartAvatarUrl = ref('')
 
 const currentUserId = computed(() => authStore.user?.userId ?? '')
+const currentUserAvatarUrl = computed(() => authStore.user?.avatarUrl ?? '')
 const messageTitle = computed(() => `与${counterpartName.value}的私信`)
 
 function syncRouteState(): void {
@@ -109,6 +129,7 @@ function syncRouteState(): void {
     typeof route.query.name === 'string' && route.query.name.trim() ? route.query.name.trim() : '未知用户'
   counterpartUsername.value = typeof route.query.username === 'string' ? route.query.username : ''
   counterpartRole.value = typeof route.query.role === 'string' ? route.query.role : ''
+  counterpartAvatarUrl.value = typeof route.query.avatarUrl === 'string' ? route.query.avatarUrl : ''
 }
 
 async function loadChatMessages(): Promise<void> {
@@ -159,7 +180,7 @@ async function handleSend(): Promise<void> {
     return
   }
   if (!content.value.trim()) {
-    ElMessage.warning('请输入私信内容')
+    ElMessage.warning('聊天对象缺失，请返回重试')
     return
   }
 
@@ -313,10 +334,17 @@ onMounted(() => {
 .message-row {
   display: flex;
   justify-content: flex-start;
+  align-items: flex-start;
+  gap: 10px;
 }
 
 .message-row--self {
   justify-content: flex-end;
+}
+
+.message-avatar {
+  flex: 0 0 auto;
+  margin-top: 2px;
 }
 
 .message-bubble {
